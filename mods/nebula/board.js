@@ -60,7 +60,7 @@ import { railOrder } from "./lib/rail.js";
 import { STORE, projectList, reposWith, rootsKey, listCheckouts, commonDirOf, tilde } from "./lib/repos.js";
 import { REFOCUS_MS, findNode, moveStep } from "./lib/focus.js";
 import { nebulaFiles } from "./lib/nebula-import.js";
-import { HISTORY, parseHistory, readNebulaSessions, closedEntry, addToHistory } from "./lib/history.js";
+import { HISTORY, parseHistory, readNebulaSessions, closedEntry, addToHistory, genericName } from "./lib/history.js";
 import { continueTargets, continueItems, handoffTask } from "./lib/handoff.js";
 import { sessionOf } from "./lib/reply.js";
 import { resumeArgv, recordResumed, resumedTerminal, shownSessions, withHidden } from "./lib/nebula-sessions.js";
@@ -411,7 +411,11 @@ export class Board {
       for (const band of repo.bands)
         for (const row of band.rows) {
           const s = row.kind !== "nebula" && row.address ? sessionOf(row.session) : null;
-          if (s?.app === "claude") now.set(row.address, { row, repo, band, claude: s.id });
+          // A closing tab goes a moment before its terminal: that last look reads "New session", so keep the name
+          // seen before it.
+          const prev = this.seenSessions?.get(row.address)?.row.title;
+          const named = genericName(row.title) && prev && !genericName(prev) ? { ...row, title: prev } : row;
+          if (s?.app === "claude") now.set(row.address, { row: named, repo, band, claude: s.id });
         }
     if (this.seenSessions && terminals().length)
       for (const [address, x] of this.seenSessions) if (!now.has(address) && !this.deleting.has(address)) this.rememberClosed(x);
@@ -447,6 +451,19 @@ export class Board {
           if (!installed) await writeTextFile(file, `${JSON.stringify(list)}\n`, null).catch(() => null);
         }
         list ??= [];
+        // An entry saved with no real name gets Claude's own title for that conversation (its /rename, or the title
+        // the board gave it), from custom-title.json, once; the file is written back with it.
+        let named = false;
+        for (const e of list) {
+          if (!e.claude || !genericName(e.name) || !e.worktree) continue;
+          const text = await readTextFile(claudeTitleFile(home(), e.worktree, e.claude)).catch(() => null);
+          const title = text ? renamedTitle(text, "", true) : null;
+          if (title) {
+            e.name = title;
+            named = true;
+          }
+        }
+        if (named) await writeTextFile(file, `${JSON.stringify(list)}\n`, text).catch(() => null);
         if (JSON.stringify(list) !== JSON.stringify(this.nebula)) {
           this.nebula = list;
           cx.notify();

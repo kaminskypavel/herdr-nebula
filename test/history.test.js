@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseHistory, readNebulaSessions } from "../mods/nebula/lib/history.js";
+import { parseHistory, readNebulaSessions, genericName } from "../mods/nebula/lib/history.js";
 
 test("the history file is a list; anything else is none", () => {
   assert.deepEqual(parseHistory('[{"id":"a"}]'), [{ id: "a" }]);
@@ -49,4 +49,9 @@ test("a closed Herdr session becomes a history entry, newest first, one per conv
     ).length,
     3,
   );
+});
+
+test("genericName: Herdr's placeholder and bare program names say nothing; a real title does", () => {
+  for (const n of ["New session", "claude", "zsh", "", null]) assert.equal(genericName(n), true, String(n));
+  for (const n of ["rethink-v2", "integrate-grow", "Libby SEO Keyword Research"]) assert.equal(genericName(n), false, n);
 });

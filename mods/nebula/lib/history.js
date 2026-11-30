@@ -32,6 +32,10 @@ export async function readNebulaSessions(exec, home) {
   }
 }
 
+// A name that says nothing about the session: Herdr's placeholder, or a program's own name (a resumed copy that
+// never got a title). The board looks for Claude's own title for such an entry.
+export const genericName = (name) => /^(new session|claude|codex|zsh|bash|sh|fish)?$/i.test(String(name ?? "").trim());
+
 // How many entries the history keeps (newest first).
 export const HISTORY_MAX = 200;
 
