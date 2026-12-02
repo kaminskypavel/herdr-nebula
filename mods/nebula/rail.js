@@ -33,6 +33,7 @@ import {
   notify,
   settings,
   window,
+  setBadge,
   appHome,
   home,
   machines,
@@ -330,6 +331,13 @@ export class Rail {
       ...projectAlerts(rowsOf.get(p.root) ?? [], cleared, now, p.root === shown ? now : (this.seenProject[p.root] ?? 0)),
       working: (rowsOf.get(p.root) ?? []).filter((r) => r.status === "working" && !r.archived).length,
     }));
+    // The Dock badge: how many agents need you across every project (the red pills' sum). macOS only.
+    const needs = summary.reduce((n, p) => n + p.needs, 0),
+      badge = needs ? String(needs) : null;
+    if (badge !== this.badge) {
+      this.badge = badge;
+      setBadge(badge);
+    }
     return { ...railTabs({ summary, open, selected: shared(REPO), pinned }), open, plus: closedNeeding(model, open, shared(CLEARED) ?? {}) };
   }
 

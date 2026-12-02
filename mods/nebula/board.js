@@ -176,6 +176,8 @@ const KEEP_MS = 250; // after a click shows an agent, when the board asks for th
 const COMPACT_BELOW = 500;
 const REFRESH_EVERY = 60000;
 const MIN_GAP = 5000;
+// False only while the platform is not presenting the window; null (no window, `herdr-app check`) counts as on screen.
+const onScreen = () => window()?.visible !== false;
 
 const load = (key, fallback) => {
   try {
@@ -323,12 +325,21 @@ export class Board {
         cx.notify();
       }
     });
+    // The polling skips while the window is off screen (minimized, hidden, covered); watch() catches up when it is back.
     cx.timer.every(REFRESH_EVERY, (c) => {
+      if (!onScreen()) {
+        this.missed = true;
+        return;
+      }
       this.loadAll(c);
       this.loadNebula(c);
     });
-    cx.timer.every(30000, (c) => c.notify());
+    cx.timer.every(30000, (c) => onScreen() && c.notify());
     cx.timer.every(PORTS_EVERY, (c) => {
+      if (!onScreen()) {
+        this.missed = true;
+        return;
+      }
       this.loadPorts(c);
       this.syncTitles(c);
     });
@@ -650,6 +661,13 @@ export class Board {
       cx.notify();
     }
     if (rootsKey(store()) !== this.rootsKey) this.loadAll(cx);
+    if (this.missed && onScreen()) {
+      this.missed = false;
+      this.loadAll(cx);
+      this.loadNebula(cx);
+      this.loadPorts(cx);
+      this.syncTitles(cx);
+    }
     const visible = findNode(layout(), "board")?.hidden !== true;
     if (visible && !this.visible && Date.now() - this.nebulaAt > MIN_GAP) this.loadNebula(cx);
     this.visible = visible;

@@ -1,1 +1,14 @@
-{ "place": "none", "title": "Nebula", "focusable": true }
+{
+  "place": "none",
+  "title": "Nebula",
+  "focusable": true,
+  "palette": [
+    { "title": "New session", "command": "nebula.new", "group": "Nebula", "words": "agent launch start" },
+    { "title": "Jump to a session", "command": "nebula.jump", "group": "Nebula", "words": "find search go" },
+    { "title": "Open a terminal here", "command": "nebula.terminal", "group": "Nebula", "words": "shell folder worktree" },
+    { "title": "Show all projects", "command": "nebula.tab0", "group": "Nebula", "words": "board everything" },
+    { "title": "Nebula settings", "command": "nebula.settings", "group": "Nebula", "words": "preferences options" },
+    { "title": "What changed in Nebula", "command": "nebula.changes", "group": "Nebula", "words": "release notes changelog" },
+    { "title": "Check for Nebula updates", "command": "nebula.checkupdate", "group": "Nebula", "words": "upgrade version" }
+  ]
+}
