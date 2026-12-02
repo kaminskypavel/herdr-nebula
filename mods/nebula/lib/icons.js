@@ -28,12 +28,14 @@ export function iconRank(path, { ico = true } = {}) {
   return exact >= 0 ? exact : 10 + STEMS.indexOf(m[1]) * 10 + EXTS.indexOf(m[2]);
 }
 
-// The candidates among `paths` (relative to the project), best first; a shorter path wins a tie.
+// The candidates among `paths` (relative to the project), best first: a file at the project root beats
+// any nested one (a monorepo's apps/x/icon.svg is that app's icon, not the project's), then rank, then a shorter path.
 export function rankIcons(paths, opts) {
+  const nested = (p) => (p.includes("/") ? 1 : 0);
   return paths
     .map((p) => ({ p, r: iconRank(p, opts) }))
     .filter((x) => x.r !== null)
-    .sort((a, b) => a.r - b.r || a.p.length - b.p.length || (a.p < b.p ? -1 : a.p > b.p ? 1 : 0))
+    .sort((a, b) => nested(a.p) - nested(b.p) || a.r - b.r || a.p.length - b.p.length || (a.p < b.p ? -1 : a.p > b.p ? 1 : 0))
     .map((x) => x.p);
 }
 

@@ -8,7 +8,7 @@ import { iconRank, rankIcons, dropShared, initialsOf, colorOf, PALETTE, buildIco
 import { pickIcon } from "../mods/nebula/lib/icon-scan.js";
 
 test("preferred names rank in the stated order, then other matches", () => {
-  const order = ["a/apple-touch-icon.png", "logo.svg", "logo.png", "favicon.svg", "favicon.png", "icon.svg", "icon.png", "favicon.ico"];
+  const order = ["apple-touch-icon.png", "logo.svg", "logo.png", "favicon.svg", "favicon.png", "icon.svg", "icon.png", "favicon.ico"];
   assert.deepEqual(rankIcons([...order].reverse()), order);
   assert.deepEqual(rankIcons(["logo-dark.svg", "icon.webp", "favicon-32x32.png", "logo.jpg", "readme.md", "iconv.js"]), [
     "logo-dark.svg",
@@ -32,6 +32,10 @@ test("a shorter path wins a tie; fixtures, tests, mockups, storybook and node_mo
     assert.equal(iconRank(p), null, p);
   }
   assert.equal(iconRank("src/contest/logo.svg"), 1); // "contest" is not "test"
+});
+
+test("a root icon beats a better-ranked nested one (a monorepo app's icon is not the project's)", () => {
+  assert.deepEqual(rankIcons(["apps/libby/app/icon.svg", "favicon.ico", "public/logo.svg"]), ["favicon.ico", "public/logo.svg", "apps/libby/app/icon.svg"]);
 });
 
 test("ico candidates can be switched off", () => {
