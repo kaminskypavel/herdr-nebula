@@ -16,7 +16,7 @@ import path from "node:path";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { ASLEEP, AUTOTITLE, CLAUDETITLE, LAUNCHNAME, PROMPT, SESSION, tabFromWhere } from "../mods/nebula/lib/labels.js";
-import { transcriptTail, recap, sessionOf } from "../mods/nebula/lib/reply.js";
+import { transcriptTail, recap, sessionOf, ASLEEP_FOOTER } from "../mods/nebula/lib/reply.js";
 import { nextSession } from "../mods/nebula/lib/resume.js";
 import { SETTINGS } from "../mods/nebula/lib/shared.js";
 import { SUB_PREFIX } from "../mods/nebula/lib/subagents.js";
@@ -332,13 +332,13 @@ function installOne(label, file, templateFile) {
   return true;
 }
 
-// Printed into a sleeping agent's shell by the board (mods/nebula/sleeper.js). Prints nothing when there is nothing to show.
+// Printed into a sleeping agent's shell by the board (mods/nebula/sleeper.js): the last exchange faded (SGR 2), so it
+// reads as a screen put away, then the footer at full strength, always (the board looks for it).
 function printRecap(label) {
   const s = sessionOf(label);
-  if (!s) return;
-  const r = spawnSync("/bin/sh", ["-c", transcriptTail(8000000)[s.app], "sh", s.id], { encoding: "utf8", timeout: 5000, maxBuffer: 1 << 24 });
-  const text = recap(r.stdout);
-  if (text) console.log(text);
+  const r = s && spawnSync("/bin/sh", ["-c", transcriptTail(8000000)[s.app], "sh", s.id], { encoding: "utf8", timeout: 5000, maxBuffer: 1 << 24 });
+  const text = r && recap(r.stdout);
+  console.log(`${text ? `\x1b[2m${text}\x1b[22m\n\n` : ""}${ASLEEP_FOOTER}`);
 }
 
 function installHooks() {

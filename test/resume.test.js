@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSession, nextSession, resumeCommand, canResume, resumeHint, sessionValue } from "../mods/nebula/lib/resume.js";
+import { parseSession, nextSession, resumeCommand, canResume, resumeHint, sessionValue, sleepScreen } from "../mods/nebula/lib/resume.js";
 import { HEBREW_NOTE } from "../mods/nebula/lib/harness.js";
+import { ASLEEP_FOOTER } from "../mods/nebula/lib/reply.js";
 
 const NQ = `--append-system-prompt '${HEBREW_NOTE}'`;
 
@@ -87,4 +88,16 @@ test("the row says why Enter resumes", () => {
   assert.equal(resumeHint({ ...row, asleep: true }), "asleep · Enter resumes");
   assert.equal(resumeHint({ ...row, session: null }), "");
   assert.equal(resumeHint({ ...row, exited: false }), "");
+});
+
+test("the sleep screen prints the faded recap, waits on Enter, then clears the mark and resumes; never with a bad id", () => {
+  const line = sleepScreen("claude:eb72-a", null, "t2n");
+  assert.match(
+    line,
+    /^command -v herdr-nebula >\/dev\/null 2>&1 && clear && herdr-nebula recap claude:eb72-a && read -rs && \{ hc label t2n nebula\.asleep= >\/dev\/null 2>&1; claude --resume eb72-a .*; \}$/,
+  );
+  assert.ok(line.includes(resumeCommand("claude:eb72-a", null)));
+  assert.ok(!line.includes(ASLEEP_FOOTER), "the board tells a painted pane by the footer; the typed line must not hold it");
+  assert.equal(sleepScreen("claude:x; rm -rf ~", null, "t2n"), null);
+  assert.equal(sleepScreen("claude:eb72-a", null, ""), null);
 });

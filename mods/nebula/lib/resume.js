@@ -5,6 +5,7 @@
 // herdr imports, so node can test it. The id goes into a shell line, so only a plain token
 // is ever accepted.
 import { buildArgv } from "./harness.js";
+import { ASLEEP } from "./labels.js";
 
 // The apps whose hook reports a session id, and the arguments that resume it. Codex resumes
 // with a subcommand (`codex resume <id>`), Claude with a flag; the launch flags (model,
@@ -55,6 +56,19 @@ export function resumeCommand(sessionLabel, launch) {
   const same = launch?.harness === s.app;
   const [program, ...rest] = buildArgv({ harness: s.app, model: same ? launch.model : null, effort: same ? launch.effort : null });
   return [program, ...RESUME[s.app](s.id), ...rest].map(quote).join(" ");
+}
+
+/**
+ * The line the board types into a sleeping agent's shell (sleeper.js): `herdr-nebula recap` prints the last
+ * exchange faded, then a shell `read` waits (a builtin: a sleeping pane runs no extra process). Enter wakes it:
+ * the asleep mark goes and the conversation resumes in place. The board's own resume types its line into that
+ * wait, which reads it as the Enter. Ctrl+c leaves a plain prompt. Null when the conversation is unknown.
+ */
+export function sleepScreen(sessionLabel, launch, address) {
+  const cmd = resumeCommand(sessionLabel, launch);
+  if (!cmd || !address) return null;
+  const s = parseSession(sessionLabel);
+  return `command -v herdr-nebula >/dev/null 2>&1 && clear && herdr-nebula recap ${s.app}:${s.id} && read -rs && { hc label ${quote(address)} ${ASLEEP}= >/dev/null 2>&1; ${cmd}; }`;
 }
 
 /** A row the board can resume in its own terminal: the agent has left and its id is known. */

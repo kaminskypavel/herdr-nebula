@@ -40,7 +40,7 @@ import {
   watchFolder,
   readTextFile,
 } from "herdr";
-import { putToSleep } from "./sleeper.js";
+import { putToSleep, paintAsleep } from "./sleeper.js";
 import { STATE_DIR, STATE_FILE, SYNCED, same, snapshot, parseState, stateText, archiveStep, archiveApply } from "./lib/globalstate.js";
 import { applySound } from "./lib/sounds.js";
 import { trackIdle, sleepDue, SWEEP_MS, TRACK_MS } from "./lib/sleep.js";
@@ -62,7 +62,7 @@ import { FOCUS_BOARD, LAUNCHED, BOARD_KEYS, OPEN, REPO, ICONS, ALL, UPDATE, SETT
 import { waitingRows, AWAY_MS, clearKey } from "./lib/waiting.js";
 import { projectAlerts, trackArrivals, awayItems } from "./lib/alerts.js";
 import { sessionOf, TRANSCRIPT, lastReply, replyLine } from "./lib/reply.js";
-import { SESSION } from "./lib/labels.js";
+import { SESSION, ASLEEP } from "./lib/labels.js";
 import {
   shq,
   TOOLS_SCRIPT,
@@ -215,7 +215,13 @@ export class Rail {
   }
 
   // Stops the CLI of every agent that has been done, seen and out of view for the setting's minutes.
+  // Sleeping panes that lost their sleep screen (herdr restarted their shells) get it back first.
   sweepSleep(cx) {
+    const asleep = terminals().filter((t) => t.labels?.[ASLEEP]);
+    if (asleep.length)
+      cx.spawn(async () => {
+        for (const t of asleep) await paintAsleep(t.address);
+      });
     const minutes = mergeSettings(shared(SETTINGS)).sleepAfter;
     if (!(minutes > 0)) return;
     const { rows, inView } = this.trackIdle();

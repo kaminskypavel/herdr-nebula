@@ -8,7 +8,8 @@ const FROM_HERDR = { blocked: "needs", error: "needs", working: "working", done:
 export const COLOR = { needs: "ansi1", working: "ansi3", unseen: "ansi6", seen: "ansi2", exited: "unknown" };
 
 const SHELLS = new Set(["sh", "bash", "zsh", "fish", "nu", "pwsh"]);
-const atPrompt = (t) => Boolean(t.program?.shell) || SHELLS.has(String(t.program?.name ?? t.agent ?? "").toLowerCase());
+// The terminal's program is a shell (at its prompt, or in a builtin such as the sleep screen's read).
+export const atPrompt = (t) => Boolean(t.program?.shell) || SHELLS.has(String(t.program?.name ?? t.agent ?? "").toLowerCase());
 
 export function statusOf(t) {
   if (isBoardLaunched(t?.labels)) return atPrompt(t) ? "exited" : (FROM_HERDR[t.status] ?? "exited");

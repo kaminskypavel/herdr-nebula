@@ -52,7 +52,7 @@ import {
   readTextFile,
   writeTextFile,
 } from "herdr";
-import { putToSleep, hasExited } from "./sleeper.js";
+import { putToSleep, hasExited, paintAsleep } from "./sleeper.js";
 import { canResume, resumeCommand } from "./lib/resume.js";
 import { sleepVerdict } from "./lib/sleep.js";
 import { ASLEEP, SESSION, AUTOTITLE, CLAUDETITLE, LAUNCHNAME, claudeTitleFile, renamedTitle } from "./lib/labels.js";
@@ -1193,6 +1193,7 @@ export class Board {
       this.holdUntil = 0;
       this.previewed = row;
       run("pane.focus", { pane: row.pane });
+      if (row.asleep) cx.spawn(() => paintAsleep(row.address));
       this.say(`${row.title} is ${row.asleep ? "asleep" : "stopped"} \u00b7 \u21a9 resumes it`, undefined, cx);
     } else this.show(row, cx);
     const back = () => run("pane.go", { direction: "left" });

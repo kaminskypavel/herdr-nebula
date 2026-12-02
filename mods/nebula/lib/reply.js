@@ -55,20 +55,19 @@ export function lastPrompt(text) {
   return null;
 }
 
-// What a sleeping agent's shell shows in place of the screen its CLI cleared: the last prompt and the last reply.
+// What a sleeping agent's shell shows in place of the screen its CLI cleared: the last prompt and the last reply
+// (`herdr-nebula recap` prints it faded, then ASLEEP_FOOTER).
 export function recap(text) {
   const you = lastPrompt(text),
     said = lastReply(text);
   if (!you && !said) return null;
   const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-  return [you && `You: ${cut(you, 600)}`, said && cut(said.trim(), 4000), "Asleep. Enter on the board resumes this conversation."].filter(Boolean).join("\n\n");
+  return [you && `You: ${cut(you, 600)}`, said && cut(said.trim(), 4000)].filter(Boolean).join("\n\n");
 }
 
-// The shell line the board types into a sleeping agent's shell to print that recap, or null. The id is a plain token (sessionOf).
-export function recapCommand(label) {
-  const s = sessionOf(label);
-  return s ? `command -v herdr-nebula >/dev/null 2>&1 && clear && herdr-nebula recap ${s.app}:${s.id}` : null;
-}
+// The line under the recap, always printed: the board reads a pane for it to tell a painted sleep screen from a bare
+// prompt (sleeper.js paintAsleep), so the sleep screen's own command line must never contain it.
+export const ASLEEP_FOOTER = "Asleep. Enter wakes it, ctrl+c leaves a plain shell.";
 
 function replyIn(d) {
   if (d?.type === "assistant") return lastText(d.message?.content, "text");

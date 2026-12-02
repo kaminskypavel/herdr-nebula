@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sessionOf, lastReply, gist, question, replyLine, lastPrompt, recap, recapCommand } from "../mods/nebula/lib/reply.js";
+import { sessionOf, lastReply, gist, question, replyLine, lastPrompt, recap } from "../mods/nebula/lib/reply.js";
 
 test("the conversation is the prompt hook's claude:<id> or codex:<id>; anything else is none", () => {
   assert.deepEqual(sessionOf("claude:eb72a2eb-80f8"), { app: "claude", id: "eb72a2eb-80f8" });
@@ -51,8 +51,6 @@ test("a sleeping agent's recap is the last typed prompt and the last reply; tool
     j({ type: "user", isMeta: true, message: { content: "note" } }),
   ].join("\n");
   assert.equal(lastPrompt(tail), "fix the login redirect");
-  assert.equal(recap(tail), "You: fix the login redirect\n\nFixed in auth.ts.\n\nAsleep. Enter on the board resumes this conversation.");
+  assert.equal(recap(tail), "You: fix the login redirect\n\nFixed in auth.ts.");
   assert.equal(recap("cut line"), null);
-  assert.match(recapCommand("claude:eb72-a"), /clear && herdr-nebula recap claude:eb72-a$/);
-  assert.equal(recapCommand("claude:x; rm -rf ~"), null);
 });
