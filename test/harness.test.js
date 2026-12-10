@@ -69,3 +69,15 @@ test("Codex ends its options with -- before a task that starts with a dash", () 
   assert.deepEqual(buildArgv({ harness: "claude", task: "- fix the bug" }), ["claude", ...N, "- fix the bug"]);
   assert.deepEqual(buildArgv({ harness: "opencode", task: "- fix" }), ["opencode", "--prompt", "- fix"]);
 });
+
+test("Antigravity (agy) takes the first prompt with -i, its print flag being --prompt", () => {
+  assert.deepEqual(buildArgv({ harness: "antigravity", model: "gemini-4-neon-high", effort: "low", task: "fix it" }), [
+    "agy",
+    "--model",
+    "gemini-4-neon-high",
+    "--effort",
+    "low",
+    "-i",
+    "fix it",
+  ]);
+});

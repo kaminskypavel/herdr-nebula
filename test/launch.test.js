@@ -371,3 +371,7 @@ test("defaultCheckout: the default branch's checkout, else main or master, else 
   assert.equal(defaultCheckout([{ path: "/w/plain", branch: null }], null), "/w/plain");
   assert.equal(defaultCheckout([], "main"), null);
 });
+
+test("Herdr's installed Antigravity agent (run agy) is offered as the antigravity harness", () => {
+  assert.deepEqual(installedHarnesses([{ key: "antigravity", run: ["agy"], installed: true }]), ["antigravity"]);
+});

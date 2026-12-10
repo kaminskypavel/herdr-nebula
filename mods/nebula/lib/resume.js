@@ -8,9 +8,9 @@ import { buildArgv } from "./harness.js";
 import { ASLEEP } from "./labels.js";
 
 // The apps whose hook reports a session id, and the arguments that resume it. Codex resumes
-// with a subcommand (`codex resume <id>`), Claude with a flag; the launch flags (model,
-// effort, Codex's --no-daemon) follow, as buildArgv orders them.
-const RESUME = { claude: (id) => ["--resume", id], codex: (id) => ["resume", id] };
+// with a subcommand (`codex resume <id>`), Claude and Antigravity (agy) with a flag; the launch
+// flags (model, effort, Codex's --no-daemon) follow, as buildArgv orders them.
+const RESUME = { claude: (id) => ["--resume", id], codex: (id) => ["resume", id], antigravity: (id) => ["--conversation", id] };
 export const SESSION_APPS = Object.keys(RESUME);
 
 // What the agent types to leave, and the keys that stop it if that is not enough.

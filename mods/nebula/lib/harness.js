@@ -42,6 +42,17 @@ export const HARNESSES = {
     efforts: list("off minimal low medium high xhigh max"),
   },
   muse: { label: "Muse", program: "muse", model: "--model", models: [], efforts: [] },
+  // Google Antigravity's CLI: `--prompt` is print mode, so the first prompt goes in with -i (interactive). Its model
+  // ids carry an effort already (`agy models`); --effort sets one apart.
+  antigravity: {
+    label: "Antigravity",
+    program: "agy",
+    model: "--model",
+    effort: { flag: "--effort" },
+    promptFlag: "-i",
+    models: list("gemini-4-neon-high gemini-4-carbon-high gemini-4-hydrogen-high gemini-pro-orchestrator claude-opus-5-5-high claude-sonnet-5-5-high"),
+    efforts: list("low medium high xhigh max"),
+  },
   grok: { label: "Grok Build", program: "grok", model: "--model", effort: { flag: "--reasoning-effort" }, models: [], efforts: [] },
   opencode: {
     label: "OpenCode",

@@ -133,13 +133,29 @@ function claudeTitle(input) {
   }
 }
 
-function hookPrompt(app) {
-  const term = process.env.HC_TERMINAL_ID;
-  if (!term) return;
+// Antigravity's (agy) PreInvocation hook runs before every model call of a turn (invocationNum 0 is the turn's start)
+// with camelCase fields, and reads its stdout strictly as JSON: it always gets {} back. It labels the terminal like the
+// others (prompt, conversation id, end of a sleep); the auto-title is Claude's and Codex's only.
+function hookAgy() {
   let input = {};
   try {
     input = JSON.parse(fs.readFileSync(0, "utf8"));
   } catch {}
+  try {
+    if (process.env.HC_TERMINAL_ID && !input.invocationNum) hookPrompt("antigravity", { prompt: input.lastUserInput, session_id: input.conversationId });
+  } finally {
+    process.stdout.write("{}");
+  }
+}
+
+function hookPrompt(app, given = null) {
+  const term = process.env.HC_TERMINAL_ID;
+  if (!term) return;
+  let input = given ?? {};
+  if (!given)
+    try {
+      input = JSON.parse(fs.readFileSync(0, "utf8"));
+    } catch {}
   if (input.agent_id) return;
 
   const labels = hcLabels(term);
@@ -153,6 +169,7 @@ function hookPrompt(app) {
   if (session) pairs.push(`${SESSION}=${session}`);
   if (labels[ASLEEP]) pairs.push(`${ASLEEP}=`);
   if (pairs.length) run("hc", ["label", term, ...pairs]);
+  if (app === "antigravity") return;
   const auto = autoTitleOn();
   if (app === "codex" && !auto) return;
 
@@ -285,7 +302,10 @@ function merge(settings, template) {
   return next;
 }
 
-function installOne(label, file, templateFile) {
+// Antigravity keeps hooks as named groups ({ "<name>": { "<Event>": [...] } }): ours is the group herdr-nebula.
+const mergeNamed = (settings, template) => ({ ...settings, ...template });
+
+function installOne(label, file, templateFile, mergeWith = merge) {
   const dir = path.dirname(file);
   if (!fs.existsSync(dir)) {
     console.log(`${label}: ${dir} not found, skipped.`);
@@ -308,7 +328,7 @@ function installOne(label, file, templateFile) {
   }
   let next;
   try {
-    next = merge(current, template);
+    next = mergeWith(current, template);
   } catch (e) {
     console.error(`${label}: ${file}: ${e.message}. Nothing changed.`);
     return false;
@@ -329,7 +349,8 @@ function installOne(label, file, templateFile) {
   fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode });
   fs.chmodSync(tmp, mode);
   fs.renameSync(tmp, real);
-  const added = [...Object.keys(template.hooks ?? {}).map((e) => `${e} hook`), ...(template.permissions?.allow ?? []).map((r) => `allow rule ${r}`)];
+  const events = template.hooks ?? Object.assign({}, ...Object.values(template));
+  const added = [...Object.keys(events).map((e) => `${e} hook`), ...(template.permissions?.allow ?? []).map((r) => `allow rule ${r}`)];
   console.log(`${label}: updated ${file} (${added.join(", ")}).`);
   return true;
 }
@@ -368,7 +389,12 @@ function printRecap(label) {
 function installHooks() {
   const claudeDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
   const codexDir = process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
-  const ok = [installOne("Claude", path.join(claudeDir, "settings.json"), "claude.json"), installOne("Codex", path.join(codexDir, "hooks.json"), "codex.json")];
+  const agyDir = path.join(os.homedir(), ".gemini", "config");
+  const ok = [
+    installOne("Claude", path.join(claudeDir, "settings.json"), "claude.json"),
+    installOne("Codex", path.join(codexDir, "hooks.json"), "codex.json"),
+    installOne("Antigravity", path.join(agyDir, "hooks.json"), "antigravity.json", mergeNamed),
+  ];
   if (!ok.every(Boolean)) process.exitCode = 1;
 }
 
@@ -531,6 +557,10 @@ try {
   if (cmd === "hook" && rest[0] === "prompt" && (rest[1] === "claude" || rest[1] === "codex")) {
     try {
       hookPrompt(rest[1]);
+    } catch {}
+  } else if (cmd === "hook" && rest[0] === "prompt" && rest[1] === "antigravity") {
+    try {
+      hookAgy();
     } catch {}
   } else if (cmd === "hook" && rest[0] === "subagent" && rest[1] === "claude" && (rest[2] === "start" || rest[2] === "stop")) {
     try {

@@ -1,0 +1,8 @@
+{
+  "_comment": "Merged into ~/.gemini/config/hooks.json (Antigravity's agy) by `herdr-nebula install-hooks` as the named hook herdr-nebula, so a rerun replaces it in place. agy reads a hook's stdout as JSON, so the fallback prints {}.",
+  "herdr-nebula": {
+    "PreInvocation": [
+      { "type": "command", "command": "command -v herdr-nebula >/dev/null 2>&1 && herdr-nebula hook prompt antigravity || echo '{}'", "timeout": 5 }
+    ]
+  }
+}

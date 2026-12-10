@@ -101,3 +101,11 @@ test("the sleep screen prints the faded recap, waits on Enter, then clears the m
   assert.equal(sleepScreen("claude:x; rm -rf ~", null, "t2n"), null);
   assert.equal(sleepScreen("claude:eb72-a", null, ""), null);
 });
+
+test("Antigravity resumes with --conversation, then its model and effort", () => {
+  const id = "ec33ebf9-0cba-4100-8142-c61503f6c587";
+  assert.equal(
+    resumeCommand(`antigravity:${id}`, { harness: "antigravity", model: "gemini-4-neon-high", effort: "low" }),
+    `agy --conversation ${id} --model gemini-4-neon-high --effort low`,
+  );
+});

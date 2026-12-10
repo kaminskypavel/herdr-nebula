@@ -568,3 +568,36 @@ test("worktree makes <repo>-worktrees/<branch> from HEAD, marks the terminal to 
   assert.equal(run("../evil").status, 1);
   assert.equal(spawnSync(process.execPath, [CLI, "worktree", "y"], { cwd: repo, env: { ...w.env, HC_TERMINAL_ID: "" }, encoding: "utf8" }).status, 1);
 });
+
+test("the Antigravity hook labels the conversation at a turn's start, skips later model calls, and always prints {}", () => {
+  const agy = (extra) =>
+    JSON.stringify({
+      hookEventName: "PreInvocation",
+      conversationId: "ec33ebf9-0cba-4100-8142-c61503f6c587",
+      lastUserInput: "fix the login redirect",
+      ...extra,
+    });
+  const w = world({ labels: { "nebula.asleep": "1" } });
+  const r = w.run(["hook", "prompt", "antigravity"], agy({ invocationNum: 0 }));
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, "{}");
+  const l = w.state().labels;
+  assert.equal(l["nebula.session"], "antigravity:ec33ebf9-0cba-4100-8142-c61503f6c587");
+  assert.equal(l["nebula.prompt"], "fix the login redirect");
+  assert.equal(l["nebula.asleep"], undefined); // the fake hc drops a label set to ""
+  const later = world();
+  assert.equal(later.run(["hook", "prompt", "antigravity"], agy({ invocationNum: 2 })).stdout, "{}");
+  assert.deepEqual(later.state().calls, []);
+  assert.equal(world({ term: null }).run(["hook", "prompt", "antigravity"], agy({})).stdout, "{}");
+});
+
+test("install-hooks adds the herdr-nebula group to Antigravity's hooks.json and keeps the others", () => {
+  const w = world();
+  const file = path.join(w.home, ".gemini", "config", "hooks.json");
+  writeJson(file, { cmux: { PreInvocation: [{ type: "command", command: "cmux hook" }] } });
+  assert.equal(w.run(["install-hooks"]).status, 0);
+  assert.equal(w.run(["install-hooks"]).status, 0);
+  const hooks = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.deepEqual(Object.keys(hooks), ["cmux", "herdr-nebula"]);
+  assert.match(hooks["herdr-nebula"].PreInvocation[0].command, /herdr-nebula hook prompt antigravity \|\| echo '\{\}'/);
+});
