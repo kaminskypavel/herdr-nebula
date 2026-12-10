@@ -1,12 +1,15 @@
 import { inside, norm } from "./projects.js";
 import { canResume } from "./resume.js";
 import { editorItems } from "./editors.js";
+import { pinnable } from "./pin.js";
 
 // resume: only where the agent has left and its conversation is known (Enter does the same);
-// live: only on an agent still running (it sleeps: its CLI stops, Enter resumes it).
+// live: only on an agent still running (it sleeps: its CLI stops, Enter resumes it);
+// pin: on any row with a terminal (lib/pin.js pinnable); on the pinned row it reads Unpin and is drawn active.
 const ALL = [
   { id: "resume", label: "Resume", key: "⇧R", resume: true, icon: "mods/nebula/icons/play.svg" },
   { id: "sleep", label: "Sleep", key: "z", live: true, icon: "mods/nebula/icons/moon.svg" },
+  { id: "pin", label: "Pin", key: "s", pin: true, icon: "mods/nebula/icons/pin.svg" },
   { id: "rename", label: "Rename", key: "r", tab: true, icon: "mods/nebula/icons/pencil.svg" },
   { id: "relaunch", label: "Relaunch with same setup", key: "⇧P", launch: true, icon: "mods/nebula/icons/rotate-ccw.svg" },
   { id: "folder", label: "Open folder in editor", key: "⇧↩", icon: "mods/nebula/icons/folder-open.svg" },
@@ -51,9 +54,16 @@ const rowActions = (row, hasLaunch) =>
       (!a.launch || hasLaunch) &&
       (!a.resume || canResume(row)) &&
       (!a.live || (row.address && !row.exited)) &&
+      (!a.pin || pinnable(row)) &&
       (a.id !== "archive" || !row.archived) &&
       (a.id !== "unarchive" || row.archived),
-  ).flatMap((a) => (a.id === "folder" && row.editors ? editorItems(row.editors, row.editor) : [a])); // Open in <the Settings pick>, Reveal in Finder (lib/editors.js)
+  ).flatMap((a) =>
+    a.id === "folder" && row.editors
+      ? editorItems(row.editors, row.editor) // Open in <the Settings pick>, Reveal in Finder (lib/editors.js)
+      : a.id === "pin" && row.pinned
+        ? [{ ...a, label: "Unpin", active: true }]
+        : [a],
+  );
 
 // A worktree the board may remove: one in <repo>-worktrees/ (wt's folder) or <repo>/.claude/worktrees/ (Claude Code's).
 // A checkout anywhere else was made by hand, so the board leaves it alone.

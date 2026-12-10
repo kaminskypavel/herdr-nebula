@@ -388,3 +388,12 @@ test("afterDelete lands on the next live session in the worktree, else the one b
   assert.deepEqual(afterDelete(model, "x"), { root: "/w/app", next: "a" });
   assert.deepEqual(afterDelete(model, "o"), { root: "/w/other", next: null });
 });
+
+test("Pin is offered on a row with a terminal; on the pinned row it reads Unpin and is active", () => {
+  const live = { archived: false, tab: "x", address: "t1", exited: false, session: "claude:s1" };
+  const pin = (row) => actionsFor(row, false).find((a) => a.id === "pin");
+  assert.deepEqual([pin(live).label, pin(live).key, Boolean(pin(live).active)], ["Pin", "s", false]);
+  assert.deepEqual([pin({ ...live, pinned: true }).label, pin({ ...live, pinned: true }).active], ["Unpin", true]);
+  assert.equal(pin({ ...live, address: null }), undefined);
+  assert.equal(pin({ ...live, kind: "nebula" }), undefined);
+});

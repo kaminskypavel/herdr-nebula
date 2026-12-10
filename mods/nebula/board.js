@@ -1453,6 +1453,10 @@ export class Board {
       this.sleep(row, cx);
       return;
     }
+    if (action === "pin") {
+      this.pinRow(row);
+      return;
+    }
     if (!actionsFor(row, Boolean(launch)).some((a) => a.id === action)) return;
     if (action === "hide") {
       setShared(HIDDEN, withHidden(shared(HIDDEN), row.nebula.id));
@@ -1533,7 +1537,8 @@ export class Board {
     this.place(item.key);
     const row = item.row,
       continueTo = continueTargets(this.all, row.id),
-      list = actionsFor({ ...row, editors: this.editors, editor: shared(SETTINGS)?.editor, continueTo }, Boolean(row.launch));
+      pinned = shared(PINNED) === row.address,
+      list = actionsFor({ ...row, editors: this.editors, editor: shared(SETTINGS)?.editor, continueTo, pinned }, Boolean(row.launch));
     const sub = continueItems(continueTo); // the Move to › submenu, shown in the same popup
     const height = 10 + Math.max(list.length * 31 + list.filter((a) => a.sep).length * 9, continueTo.length ? sub.length * 31 + 9 : 0);
     openOverlay({
@@ -1554,6 +1559,7 @@ export class Board {
         ports: row.ports,
         editors: this.editors,
         continueTo,
+        pinned,
       },
     });
     cx.notify();

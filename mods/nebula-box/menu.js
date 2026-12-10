@@ -1,7 +1,8 @@
 // The right-click menu on a session row, a pointer popup: the row actions with their keys.
 // props: { id (the session), archived, tab, launch (it has a launch label to repeat), exited, session
 // (its conversation id is known: it can resume), ports (it listens on: each gets an Open item),
-// editors (the installed ones with their app icons, lib/editors.js: Open in the Settings pick, and Reveal in Finder) }.
+// editors (the installed ones with their app icons, lib/editors.js: Open in the Settings pick, and Reveal in Finder),
+// pinned (it is the pinned agent: its Pin item reads Unpin, in the accent color) }.
 // Each item has an icon: the app's own for the editors, else a lucide one.
 // A choice goes to the board through the shared value nebula.rowAction ({ id, action, n }),
 // so the board does the work in one place whether a key or the menu asked.
@@ -39,6 +40,7 @@ export class Menu {
         editors: p.editors ?? null,
         editor: shared(SETTINGS)?.editor,
         continueTo: p.continueTo ?? null,
+        pinned: Boolean(p.pinned),
       },
       Boolean(p.launch),
     );
@@ -99,7 +101,7 @@ export class Menu {
                 .rounded(7)
                 .items_center()
                 .cursor_pointer()
-                .text_color(a.danger ? t.blocked : t.foreground)
+                .text_color(a.danger ? t.blocked : a.active ? t.accent : t.foreground)
                 .when(i === this.at, (el) => el.bg(t.selected))
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, cx) => this.choose(i, cx))
@@ -110,7 +112,9 @@ export class Menu {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .when(Boolean(a.icon), (el) => el.child(iconEl(a.icon, a.icon?.endsWith(".png") ? 16 : 14, a.danger ? t.blocked : t.muted))),
+                    .when(Boolean(a.icon), (el) =>
+                      el.child(iconEl(a.icon, a.icon?.endsWith(".png") ? 16 : 14, a.danger ? t.blocked : a.active ? t.accent : t.muted)),
+                    ),
                 )
                 .child(div().flex_1().child(a.label))
                 .child(div().flex_none().text_size(fs(11)).text_color(t.muted).child(a.key)),
