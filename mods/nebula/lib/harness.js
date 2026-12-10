@@ -9,13 +9,15 @@
 // prompt where the positional is something else (OpenCode's is the project path).
 // models/efforts: the choices a picker offers, before "default".
 const list = (s) => s.split(" ");
-// Herdr draws Hebrew left to right (no bidi), so quoted Hebrew reads backwards; the meaning keeps it readable.
-export const HEBREW_NOTE = "Quoting Hebrew in chat? Add its English meaning in brackets.";
+// Claude's appended system prompt: how to move this session into a worktree so the board files it there
+// (lib/move.js). Never an apostrophe: the line is single-quoted into shell commands.
+export const WORKTREE_NOTE =
+  "[nebula] To work in a worktree (the user asks for one, or the task needs its own checkout), do not use the EnterWorktree tool and do not run `git worktree add` yourself. Run `herdr-nebula worktree <branch>` once instead (`--base <ref>` picks the start point): it creates or reuses the worktree and moves this session into it when your turn ends. So when it succeeds, end your turn at once: say in one line that the session is moving, with no more tool calls or edits. You will be resumed inside the worktree. Worktrees you make for subagents or other sessions stay as before.";
 export const HARNESSES = {
   claude: {
     label: "Claude",
     program: "claude",
-    pre: ["--append-system-prompt", HEBREW_NOTE],
+    pre: ["--append-system-prompt", WORKTREE_NOTE],
     model: "--model",
     effort: { flag: "--effort" },
     models: list("fable opus sonnet haiku"),

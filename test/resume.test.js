@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseSession, nextSession, resumeCommand, canResume, resumeHint, sessionValue, sleepScreen } from "../mods/nebula/lib/resume.js";
-import { HEBREW_NOTE } from "../mods/nebula/lib/harness.js";
+import { WORKTREE_NOTE } from "../mods/nebula/lib/harness.js";
 import { ASLEEP_FOOTER } from "../mods/nebula/lib/reply.js";
 
-const NQ = `--append-system-prompt '${HEBREW_NOTE}'`;
+const NQ = `--append-system-prompt '${WORKTREE_NOTE}'`;
 
 const ID = "11111111-2222-3333-4444-555555555555";
 

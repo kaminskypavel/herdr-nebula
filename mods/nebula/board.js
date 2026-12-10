@@ -389,7 +389,7 @@ export class Board {
             launch = JSON.parse(l["nebula.launch"] ?? "null");
           } catch {}
           let text = null;
-          for (const folder of [...new Set([launch?.checkout, t.cwd].filter(Boolean))]) {
+          for (const folder of [...new Set([launch?.origin, launch?.checkout, t.cwd].filter(Boolean))]) {
             text = await readTextFile(claudeTitleFile(home(), folder, s.id)).catch(() => null);
             if (text) break;
           }

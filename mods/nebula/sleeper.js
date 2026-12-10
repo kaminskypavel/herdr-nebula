@@ -2,11 +2,12 @@
 // nebula.asleep. The rail's sweep and the board's `z` both call it. The order of steps and
 // the grace are in lib/sleep.js (sleepAgent); this file only wires them to hc.
 import { terminals, hc } from "herdr";
-import { ASLEEP, readLabels } from "./lib/labels.js";
+import { ASLEEP, LAUNCH, MOVE, readLabels } from "./lib/labels.js";
 import { ASLEEP_FOOTER } from "./lib/reply.js";
 import { sleepScreen } from "./lib/resume.js";
 import { statusOf, atPrompt } from "./lib/status.js";
 import { sleepAgent } from "./lib/sleep.js";
+import { moveCommand } from "./lib/move.js";
 
 const busy = new Set();
 // When each pane was last painted. ponytail: one try per address per 5 minutes, so a pane that cannot hold the
@@ -39,6 +40,42 @@ export async function paintAsleep(address) {
   painted.set(address, Date.now());
   await hc(["keys", address, "ctrl+c"]).catch(() => null);
   await hc(["send", address, line]).catch(() => null);
+}
+
+/**
+ * Moves a session into the worktree `herdr-nebula worktree` marked (nebula.move; lib/move.js): its CLI exits as
+ * for a sleep, then the same terminal resumes the conversation inside the worktree on a carry-on prompt. The mark
+ * goes first, so a failed move is not retried every tick. The launch label's checkout follows; `origin` keeps the
+ * folder the conversation began in (Claude keeps its files there). -> "moved" | "stuck" | "busy" | "gone".
+ */
+export async function relocate(address, cx) {
+  const t = terminals().find((x) => x.address === address),
+    l = readLabels(t?.labels),
+    to = t?.labels?.[MOVE];
+  if (!to) return "gone";
+  if (busy.has(address)) return "busy";
+  busy.add(address);
+  const wait = (ms) => new Promise((done) => cx.timer.after(ms, () => done(undefined)));
+  try {
+    await hc(["label", address, `${MOVE}=`]).catch(() => null);
+    const line = moveCommand(l.session, l.launch, to);
+    if (!line) return "gone";
+    const r = await sleepAgent({
+      exited: () => hasExited(address),
+      send: (text) => hc(["send", address, text]),
+      keys: (...keys) => hc(["keys", address, ...keys]),
+      mark: () => Promise.resolve(),
+      wait,
+    });
+    if (r === "stuck") return "stuck";
+    await wait(SETTLE_MS);
+    await hc(["send", address, line]);
+    const launch = { ...(l.launch ?? { harness: l.session.split(":")[0] }), checkout: to, origin: l.launch?.origin ?? l.launch?.checkout ?? t.cwd };
+    await hc(["label", address, `${LAUNCH}=${JSON.stringify(launch)}`]).catch(() => null);
+    return "moved";
+  } finally {
+    busy.delete(address);
+  }
 }
 
 /** -> "asleep" | "gone" | "stuck" | "busy". `cx` is the task's context (its timer is the wait). */

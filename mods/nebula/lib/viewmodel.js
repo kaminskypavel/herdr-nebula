@@ -1,6 +1,6 @@
 import { groupSessions, bestBand, norm, baseName } from "./projects.js";
 import { statusOf, tally, withSeen, isShell, COLOR, STATUS_ORDER } from "./status.js";
-import { readLabels } from "./labels.js";
+import { readLabels, workDir } from "./labels.js";
 import { duration, hookSubs, sameApp, byParent, tree as subTree, kidStatus, subRow } from "./subagents.js";
 import { nextAttention } from "./order.js";
 import { visibleSessions, nebulaRow } from "./nebula-sessions.js";
@@ -83,7 +83,7 @@ function sessionRow(t, where, ctx) {
     address: t.address,
     pane: where?.pane ?? null,
     tab: tab?.id ?? null,
-    cwd: t.cwd ?? "",
+    cwd: workDir(t),
     status,
     exited,
     offers: exited ? ["relaunch", "delete"] : [],

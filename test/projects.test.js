@@ -96,3 +96,18 @@ test("an agent that exited to its shell is a stopped agent, not a terminal, even
   assert.equal(statusOf(t), "exited");
   assert.equal(isShell(t), false);
 });
+
+test("a session moved into a worktree (herdr-nebula worktree) groups there, though its terminal started in the root", () => {
+  const moved = JSON.stringify({ harness: "claude", checkout: "/Users/dev/devl/acme-web-worktrees/checkout-flow", origin: "/Users/dev/devl/acme-web" });
+  const launched = JSON.stringify({ harness: "claude", checkout: "/Users/dev/devl/acme-web" });
+  const g = groupSessions(
+    [
+      claude("t1", "/Users/dev/devl/acme-web", "working", { labels: { "nebula.launch": moved } }),
+      claude("t2", "/Users/dev/devl/acme-web", "working", { labels: { "nebula.launch": launched } }),
+    ],
+    [acme],
+  );
+  const where = (a) => g.repos[0].bands.find((b) => b.sessions.some((s) => s.address === a))?.branch;
+  assert.equal(where("t1"), "checkout-flow");
+  assert.equal(where("t2"), "main");
+});

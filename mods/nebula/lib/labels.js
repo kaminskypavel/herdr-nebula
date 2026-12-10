@@ -15,6 +15,8 @@ export const CLAUDETITLE = "nebula.claudetitle";
 export const SESSION = "nebula.session";
 export const ASLEEP = "nebula.asleep";
 export const LAUNCHNAME = "nebula.launchname";
+// The worktree `herdr-nebula worktree` asked this session to move into once its turn ends (lib/move.js).
+export const MOVE = "nebula.move";
 
 export const isBoardLaunched = (labels) => Boolean(labels?.[BOARD]);
 
@@ -27,6 +29,13 @@ function launchOf(v) {
   } catch {
     return null;
   }
+}
+
+// Where a session works: the worktree it was moved into (sleeper.js relocate gives nebula.launch a checkout and an
+// origin), else its terminal's folder. Herdr keeps the folder a terminal started in, not where its shell went.
+export function workDir(t) {
+  const launch = launchOf(t?.labels?.[LAUNCH]);
+  return (launch?.origin && launch.checkout) || t?.cwd || "";
 }
 
 // A paste the CLI wrapped (<pasted_content id="ac93">...</pasted_content>) reads as its text, not the tags.

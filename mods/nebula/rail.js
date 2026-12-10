@@ -40,7 +40,7 @@ import {
   watchFolder,
   readTextFile,
 } from "herdr";
-import { putToSleep, paintAsleep } from "./sleeper.js";
+import { putToSleep, paintAsleep, relocate } from "./sleeper.js";
 import { STATE_DIR, STATE_FILE, SYNCED, same, snapshot, parseState, stateText, archiveStep, archiveApply } from "./lib/globalstate.js";
 import { applySound } from "./lib/sounds.js";
 import { trackIdle, sleepDue, SWEEP_MS, TRACK_MS } from "./lib/sleep.js";
@@ -62,7 +62,7 @@ import { FOCUS_BOARD, LAUNCHED, BOARD_KEYS, OPEN, REPO, ICONS, ALL, UPDATE, SETT
 import { waitingRows, AWAY_MS, clearKey } from "./lib/waiting.js";
 import { projectAlerts, trackArrivals, awayItems } from "./lib/alerts.js";
 import { sessionOf, TRANSCRIPT, lastReply, replyLine } from "./lib/reply.js";
-import { SESSION, ASLEEP } from "./lib/labels.js";
+import { SESSION, ASLEEP, MOVE } from "./lib/labels.js";
 import {
   shq,
   TOOLS_SCRIPT,
@@ -182,9 +182,23 @@ export class Rail {
     // Never during render: one timer keeps the idle clocks, a slower one sweeps.
     this.idle = new Map();
     this.since = {};
-    cx.timer.every(TRACK_MS, () => this.trackIdle());
+    cx.timer.every(TRACK_MS, (cx) => {
+      this.trackIdle();
+      this.moveSessions(cx);
+    });
     cx.timer.every(SWEEP_MS, (cx) => this.sweepSleep(cx));
     this.refresh(cx);
+  }
+
+  // A session that ran `herdr-nebula worktree` moves into that worktree once its turn ends (sleeper.js relocate).
+  moveSessions(cx) {
+    for (const t of terminals()) {
+      if (!t.labels?.[MOVE] || !["unseen", "seen"].includes(statusOf(t))) continue;
+      cx.spawn(async (cx) => {
+        if ((await relocate(t.address, cx)) === "stuck")
+          notify({ title: "Could not move the session", body: "Its agent is still running.", level: "error", timeout: 5000 });
+      });
+    }
   }
 
   // What the idle clock needs: every session row, and the terminals the user can see now

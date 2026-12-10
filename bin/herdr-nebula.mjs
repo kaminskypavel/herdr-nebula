@@ -5,6 +5,7 @@
 //   herdr-nebula hook prompt claude|codex       the UserPromptSubmit hook (stdin: the hook JSON)
 //   herdr-nebula hook subagent claude start|stop  the SubagentStart / SubagentStop hooks (stdin: the hook JSON)
 //   herdr-nebula recap <app>:<id>               print a conversation's last prompt and reply (a sleeping agent's shell)
+//   herdr-nebula worktree [<branch>] [--base <ref>]  move this agent's session into a worktree once its turn ends
 //   herdr-nebula install-hooks                  merge the hooks into Claude and Codex settings
 //   herdr-nebula window                         open a second Herdr window on the same core
 //   herdr-nebula update [--check [--json]]      pull the latest herdr-nebula and reinstall (or only report)
@@ -15,7 +16,8 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { ASLEEP, AUTOTITLE, CLAUDETITLE, LAUNCHNAME, PROMPT, SESSION, tabFromWhere } from "../mods/nebula/lib/labels.js";
+import { ASLEEP, AUTOTITLE, CLAUDETITLE, LAUNCHNAME, MOVE, PROMPT, SESSION, tabFromWhere } from "../mods/nebula/lib/labels.js";
+import { branchOk, worktreePlan } from "../mods/nebula/lib/move.js";
 import { transcriptTail, recap, sessionOf, ASLEEP_FOOTER } from "../mods/nebula/lib/reply.js";
 import { nextSession } from "../mods/nebula/lib/resume.js";
 import { SETTINGS } from "../mods/nebula/lib/shared.js";
@@ -332,6 +334,28 @@ function installOne(label, file, templateFile) {
   return true;
 }
 
+// Run by the agent (mods/nebula/lib/harness.js WORKTREE_NOTE asks Claude to): creates the worktree with plain git, or
+// reuses the one that has the branch, and marks this terminal; the rail moves the session there once the turn ends.
+function worktree(args) {
+  const term = process.env.HC_TERMINAL_ID;
+  if (!term) throw new Error("not in a Herdr terminal: run it from the agent's own shell");
+  let branch = null,
+    base = null;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--base") base = args[++i];
+    else branch ??= args[i];
+  }
+  branch ??= `task-${Date.now().toString(36).slice(-5)}`;
+  if (!branchOk(branch)) throw new Error(`not a branch name: ${branch}`);
+  const git = (...a) => execFileSync("git", a, { encoding: "utf8", timeout: 300000, stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const root = path.dirname(git("rev-parse", "--path-format=absolute", "--git-common-dir"));
+  const exists = spawnSync("git", ["-C", root, "show-ref", "--verify", "--quiet", `refs/heads/${branch}`]).status === 0;
+  const plan = worktreePlan(git("-C", root, "worktree", "list", "--porcelain"), { root, branch, exists, start: git("rev-parse", base ?? "HEAD") });
+  if (plan.args) git("-C", root, ...plan.args);
+  execFileSync("hc", ["label", term, `${MOVE}=${plan.path}`], { stdio: "ignore", timeout: 10000 });
+  console.log(`${plan.args ? "Created" : "Reusing"} ${plan.path} (branch ${branch}). This session moves into it when this turn ends: end your turn now.`);
+}
+
 // Printed into a sleeping agent's shell by the board (mods/nebula/sleeper.js): the last exchange faded (SGR 2), so it
 // reads as a screen put away, then the footer at full strength, always (the board looks for it).
 function printRecap(label) {
@@ -514,12 +538,13 @@ try {
     } catch {}
   } else if (cmd === "title") title(rest);
   else if (cmd === "recap") printRecap(rest[0]);
+  else if (cmd === "worktree") worktree(rest);
   else if (cmd === "install-hooks") installHooks();
   else if (cmd === "window") openWindow();
   else if (cmd === "update") update(rest);
   else {
     console.error(
-      "usage: herdr-nebula title <words> | hook prompt claude|codex | hook subagent claude start|stop | recap <app>:<id> | install-hooks | window | update [--check [--json]]",
+      "usage: herdr-nebula title <words> | hook prompt claude|codex | hook subagent claude start|stop | recap <app>:<id> | worktree [<branch>] [--base <ref>] | install-hooks | window | update [--check [--json]]",
     );
     process.exitCode = 2;
   }

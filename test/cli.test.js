@@ -549,3 +549,22 @@ test("with herdr-app ls printing null, the hook still finds the tab through hc",
   const named = world({ lsNull: true, tabs: [{ id: "tb1", name: "Shopify sync" }] });
   assert.equal(reply(named.run(["hook", "prompt", "claude"], payload())).additionalContext, undefined);
 });
+
+test("worktree makes <repo>-worktrees/<branch> from HEAD, marks the terminal to move, reuses it next time, refuses a bad name", () => {
+  const w = world();
+  const repo = path.join(fs.realpathSync(w.dir), "app");
+  fs.mkdirSync(repo);
+  const git = (...a) => spawnSync("git", a, { cwd: repo, encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i");
+  const run = (...args) => spawnSync(process.execPath, [CLI, "worktree", ...args], { cwd: repo, env: w.env, encoding: "utf8" });
+  const wt = `${repo}-worktrees/feat-x`;
+  const r = run("feat/x");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), `Created ${wt} (branch feat/x). This session moves into it when this turn ends: end your turn now.`);
+  assert.ok(fs.existsSync(path.join(wt, ".git")));
+  assert.deepEqual(w.state().calls.at(-1), ["hc", "label", "t1", `nebula.move=${wt}`]);
+  assert.match(run("feat/x").stdout, /^Reusing /);
+  assert.equal(run("../evil").status, 1);
+  assert.equal(spawnSync(process.execPath, [CLI, "worktree", "y"], { cwd: repo, env: { ...w.env, HC_TERMINAL_ID: "" }, encoding: "utf8" }).status, 1);
+});
