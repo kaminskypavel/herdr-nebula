@@ -4,7 +4,8 @@
 #
 # - mods/nebula and mods/nebula-box -> <target>/mods, without the jsconfig.json and
 #   gpui-kit.d.ts Herdr writes into mod folders (and keeping mods/nebula/.icons, the cache of project icons)
-# - mods/nebula/lib -> <target>/mods/nebula-box/lib (a mod cannot import another folder)
+# - mods/nebula-menu (the terminal right-click menu) -> <target>/mods, the same way
+# - mods/nebula/lib -> <target>/mods/nebula-box/lib and nebula-menu/lib (a mod cannot import another folder)
 # - layouts/nebula.json -> <target>/layouts
 # - keys/nebula.keys.json merged into <target>/keys.json: bindings you have stay as they
 #   are, in the same order; only missing ones are added (a backup is kept when it changes)
@@ -14,7 +15,7 @@
 # - herdr-app check on the installed mods
 # - bin/herdr-nebula.mjs linked as ~/.local/bin/herdr-nebula, and its prompt hook added to
 #   Claude and Codex settings (real install only)
-# The repo's own mods/nebula-box/lib is refreshed the same way (git ignores it), so
+# The repo's own mods/nebula-box/lib and mods/nebula-menu/lib are refreshed the same way (git ignores it), so
 # `herdr-app check mods/nebula-box` also works from the repo.
 set -eu
 
@@ -22,15 +23,17 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 target=${1:-$HOME/.config/herdr-app}
 skip="--exclude=jsconfig.json --exclude=gpui-kit.d.ts"
 
-mkdir -p "$repo/mods/nebula-box/lib" "$target/mods/nebula" "$target/mods/nebula-box/lib" "$target/mods/nebula-toast" "$target/layouts"
+mkdir -p "$repo/mods/nebula-box/lib" "$repo/mods/nebula-menu/lib" "$target/mods/nebula" "$target/mods/nebula-box/lib" "$target/mods/nebula-menu/lib" "$target/mods/nebula-toast" "$target/layouts"
 
 # shellcheck disable=SC2086
 rsync -a --delete $skip --exclude=/.icons "$repo/mods/nebula/" "$target/mods/nebula/"
-# shellcheck disable=SC2086
-rsync -a --delete $skip --exclude=/lib "$repo/mods/nebula-box/" "$target/mods/nebula-box/"
-rsync -a --delete "$repo/mods/nebula/lib/" "$repo/mods/nebula-box/lib/"
-# shellcheck disable=SC2086
-rsync -a --delete $skip "$repo/mods/nebula/lib/" "$target/mods/nebula-box/lib/"
+for m in nebula-box nebula-menu; do
+  # shellcheck disable=SC2086
+  rsync -a --delete $skip --exclude=/lib "$repo/mods/$m/" "$target/mods/$m/"
+  rsync -a --delete "$repo/mods/nebula/lib/" "$repo/mods/$m/lib/"
+  # shellcheck disable=SC2086
+  rsync -a --delete $skip "$repo/mods/nebula/lib/" "$target/mods/$m/lib/"
+done
 # The nebula layout's notifications ("toast": "nebula-toast" at its root): Herdr's own toast mod stays untouched.
 # shellcheck disable=SC2086
 rsync -a --delete $skip "$repo/mods/nebula-toast/" "$target/mods/nebula-toast/"
@@ -72,6 +75,7 @@ JS
 
 herdr-app check "$target/mods/nebula"
 herdr-app check "$target/mods/nebula-box"
+herdr-app check "$target/mods/nebula-menu"
 herdr-app check "$target/mods/nebula-toast"
 if [ "$target" = "$HOME/.config/herdr-app" ]; then
   mkdir -p "$HOME/.local/bin"

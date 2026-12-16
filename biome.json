@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**/*.js", "**/*.mjs", "biome.json", "package.json", "tsconfig.json", "!mods/nebula-box/lib", "!**/gpui-kit.d.ts"]
+    "includes": ["**/*.js", "**/*.mjs", "biome.json", "package.json", "tsconfig.json", "!mods/nebula-box/lib", "!mods/nebula-menu/lib", "!**/gpui-kit.d.ts"]
   },
   "formatter": {
     "indentStyle": "space",

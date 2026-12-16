@@ -10,18 +10,32 @@ export function sessionOf(label) {
   return m ? { app: m[1], id: m[2] } : null;
 }
 
-// The shell command that prints the tail of that conversation's transcript ($1 is the id).
+// Finds that conversation's transcript as $f ($1 is the id).
+const FOUND = {
+  claude: `f=$(ls "$HOME"/.claude/projects/*/"$1".jsonl 2>/dev/null | head -n 1); [ -n "$f" ] &&`,
+  codex: `f=$(ls -t "$HOME"/.codex/sessions/*/*/*/*"$1".jsonl 2>/dev/null | head -n 1); [ -n "$f" ] &&`,
+};
+// The shell command that prints its tail.
 // A session that ends on large attachment lines has no reply in the default tail; the recap reads a longer one.
 export const transcriptTail = (bytes = 300000) => ({
-  claude: `f=$(ls "$HOME"/.claude/projects/*/"$1".jsonl 2>/dev/null | head -n 1); [ -n "$f" ] && tail -c ${bytes} "$f"`,
-  codex: `f=$(ls -t "$HOME"/.codex/sessions/*/*/*/*"$1".jsonl 2>/dev/null | head -n 1); [ -n "$f" ] && tail -c ${bytes} "$f"`,
+  claude: `${FOUND.claude} tail -c ${bytes} "$f"`,
+  codex: `${FOUND.codex} tail -c ${bytes} "$f"`,
 });
+// The same, for its last lines with a markdown link, from the last 20 MB: one screenshot or a long tool result can
+// push a link that is still on screen out of a short tail. dd, because macOS's tail -c takes half a second for that.
+const LINK_LINES = `{ n=$(($(wc -c < "$f") / 1048576 - 20)); dd if="$f" bs=1048576 skip=$((n > 0 ? n : 0)) 2>/dev/null; } | LC_ALL=C grep -F '](' | LC_ALL=C grep -E '"(assistant|agent_message|task_complete)"' | tail -n 300`;
+export const TRANSCRIPT_LINKS = { claude: `${FOUND.claude} ${LINK_LINES}`, codex: `${FOUND.codex} ${LINK_LINES}` };
 export const TRANSCRIPT = transcriptTail();
 
 // The agent's last reply in a transcript tail (JSON lines; the first may be cut), or null.
 // Claude: { type: "assistant", message: { content: [{ type: "text", text }] } }. Codex:
 // response_item messages with output_text, agent_message events, task_complete's last_agent_message.
 export function lastReply(text) {
+  return repliesIn(text).next().value ?? null;
+}
+
+// Every reply in a transcript tail, the newest first.
+export function* repliesIn(text) {
   const lines = String(text ?? "").split("\n");
   for (let i = lines.length - 1; i >= 0; i--) {
     let d;
@@ -31,9 +45,8 @@ export function lastReply(text) {
       continue;
     }
     const said = replyIn(d);
-    if (said) return said;
+    if (said) yield said;
   }
-  return null;
 }
 
 // What the user last typed in a Claude transcript tail (not a tool result, a command wrapper or a hook note), or null.

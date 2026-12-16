@@ -10,8 +10,8 @@
     "strict": false,
     "noEmit": true,
     "skipLibCheck": true,
-    "rootDirs": ["mods/nebula", "mods/nebula-box"]
+    "rootDirs": ["mods/nebula", "mods/nebula-box", "mods/nebula-menu"]
   },
   "include": ["mods/**/*.js", "bin/**/*.mjs", "test/**/*.js", "types/**/*.d.ts"],
-  "exclude": ["node_modules", "mods/nebula-box/lib", "**/gpui-kit.d.ts"]
+  "exclude": ["node_modules", "mods/nebula-box/lib", "mods/nebula-menu/lib", "**/gpui-kit.d.ts"]
 }

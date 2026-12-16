@@ -2,6 +2,7 @@
   "id": "root",
   "type": "column",
   "toast": "nebula-toast",
+  "terminal_menu": "nebula-menu",
   "children": [
     {
       "id": "body",
