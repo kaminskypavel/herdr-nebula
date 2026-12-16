@@ -6,7 +6,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { props, closeOverlay, theme, shared, setShared, exec, home, pickFolder } from "herdr";
 import { STORE, addProject, resolveAdd, resolveFolder } from "./lib/repos.js";
-import { REPO, OPEN } from "./lib/shared.js";
+import { REPO, OPEN, PICK } from "./lib/shared.js";
 import { openProject } from "./lib/open.js";
 import { button, dialogTitle, escapeKey, inputBox, keyHint } from "./ui.js";
 import { fs } from "./lib/scale.js";
@@ -69,6 +69,7 @@ export class AddRepo {
         return;
       }
       setShared(STORE, addProject(store, root));
+      setShared(PICK, { root, n: Math.random() });
       closeOverlay(props()?.overlay);
     });
   }

@@ -1,11 +1,13 @@
 // ArchiveConfirm is the small confirm the board opens for `a` while "ask before
-// archiving" is on (role "archive-confirm"; props: { title, tab }).
+// archiving" is on (role "archive-confirm"; props: { title, tab }). With `hide` (a closed session's id in the history)
+// it asks before that session leaves the board instead.
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, theme, run, setShared } from "herdr";
+import { props, closeOverlay, theme, run, shared, setShared } from "herdr";
 import { tabCommand } from "./lib/actions.js";
-import { archivedFlash, flashValue } from "./lib/flash.js";
-import { FLASH } from "./lib/shared.js";
+import { archivedFlash, flashValue, HIDDEN_TEXT } from "./lib/flash.js";
+import { withHidden } from "./lib/nebula-sessions.js";
+import { FLASH, HIDDEN } from "./lib/shared.js";
 import { button, dialogTitle, escapeKey } from "./ui.js";
 import { fs } from "./lib/scale.js";
 
@@ -17,8 +19,14 @@ export class ArchiveConfirm {
   }
 
   submit() {
-    const p = props() ?? {},
-      c = tabCommand("archive", p.tab);
+    const p = props() ?? {};
+    if (p.hide) {
+      setShared(HIDDEN, withHidden(shared(HIDDEN), p.hide));
+      setShared(FLASH, flashValue(HIDDEN_TEXT));
+      closeOverlay(p.overlay);
+      return;
+    }
+    const c = tabCommand("archive", p.tab);
     closeOverlay(p.overlay);
     run(c.name, c.args);
     setShared(FLASH, flashValue(archivedFlash(p.title), { tab: p.tab, title: p.title }));
@@ -42,7 +50,7 @@ export class ArchiveConfirm {
       .gap(14)
       .bg(t.popover)
       .text_color(t.foreground)
-      .child(dialogTitle(t, "Archive this session?"))
+      .child(dialogTitle(t, p.hide ? "Remove this session from the board?" : "Archive this session?"))
       .child(
         v_flex()
           .gap(3)
@@ -58,7 +66,11 @@ export class ArchiveConfirm {
             div()
               .text_size(fs(12))
               .text_color(t.muted)
-              .child("Puts the agent to sleep and hides it. The Archived bar under the list (or A) shows it; u brings it back and resumes it."),
+              .child(
+                p.hide
+                  ? "The board stops listing it and cannot bring it back. Its conversation stays on disk."
+                  : "Puts the agent to sleep and hides it. The Archived bar under the list (or A) shows it; u brings it back and resumes it.",
+              ),
           ),
       )
       .child(div().flex_1())
@@ -67,7 +79,7 @@ export class ArchiveConfirm {
           .gap(8)
           .justify_end()
           .child(button(t, "ac-cancel", "Cancel", "plain", () => closeOverlay(p.overlay)))
-          .child(button(t, "ac-archive", "Archive", "primary", () => this.submit())),
+          .child(button(t, "ac-archive", p.hide ? "Remove" : "Archive", p.hide ? "danger" : "primary", () => this.submit())),
       );
   }
 }

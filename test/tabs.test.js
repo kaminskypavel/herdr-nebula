@@ -208,6 +208,13 @@ test("picking a project lands on the agent last looked at there, else the most u
   assert.equal(landing(model, "/a", "t3").address, "t2");
   assert.equal(landing(model, "/b", null), null);
   assert.equal(landing(model, "/nope", null), null);
+  // Only stopped sessions: one with its pane is shown, the last looked at first, so the old project does not stay in front.
+  const off = (address, extra = {}) => row(address, "exited", { exited: true, pane: `p-${address}`, ...extra });
+  const asleep = { repos: [{ root: "/c", bands: [{ rows: [off("z0", { archived: true }), off("z1"), off("z2")] }] }] };
+  assert.equal(landing(asleep, "/c", null).address, "z1");
+  assert.equal(landing(asleep, "/c", "z2").address, "z2");
+  asleep.repos[0].bands[0].rows.push(row("live", "seen"));
+  assert.equal(landing(asleep, "/c", "z2").address, "live");
   assert.equal(rootOf(model, "t2"), "/a");
   assert.equal(rootOf(model, "zz"), null);
 });

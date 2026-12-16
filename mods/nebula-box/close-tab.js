@@ -1,6 +1,6 @@
-// CloseTab asks before ⌘W closes a tab whose agent is still running (role "close-tab"; props: { tab, name, agents }).
-// Herdr itself only asks before closing a workspace's last tab, and closing a tab ends its agent. Enter closes it,
-// A archives it instead (it keeps running, out of the way), Esc keeps it.
+// CloseTab asks before ⌘W closes a tab that holds a session, running, asleep or stopped (role "close-tab"; props:
+// { tab, name, sessions }). Herdr itself only asks before closing a workspace's last tab, and closing a tab ends its
+// sessions. Enter closes it, A archives it instead (kept, out of the way), Esc keeps it.
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, theme, run } from "herdr";
@@ -24,7 +24,7 @@ export class CloseTab {
   render() {
     const t = theme(),
       p = props() ?? {},
-      n = Number(p.agents) || 1;
+      n = Number(p.sessions) || 1;
     return v_flex()
       .id("close-tab")
       .track_focus(this.handle)
@@ -45,7 +45,7 @@ export class CloseTab {
         div()
           .text_size(fs(12))
           .text_color(t.muted)
-          .child(`${n === 1 ? "Its agent stops" : `Its ${n} agents stop`}. Archive keeps ${n === 1 ? "it" : "them"} running, out of the way (A).`),
+          .child(`Ends its ${n === 1 ? "session" : `${n} sessions`}. Archive keeps ${n === 1 ? "it" : "them"}, out of the way (A).`),
       )
       .child(div().flex_1())
       .child(

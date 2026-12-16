@@ -48,7 +48,7 @@ import { mergeSettings } from "./lib/settings.js";
 import { generalFolder, generalStep } from "./lib/general.js";
 import { groupSessions } from "./lib/projects.js";
 import { flatten } from "./lib/order.js";
-import { statusOf, withSeen, liveAgentsIn } from "./lib/status.js";
+import { statusOf, withSeen, sessionsIn } from "./lib/status.js";
 import { step, findNode, FOLDED, TERMINAL, BOARD } from "./lib/focus.js";
 import { STORE, projectList, reposWith, rootsKey, listCheckouts, jumpTarget } from "./lib/repos.js";
 import { pickerHeight, summarize, currentOpen, closedNeeding } from "./lib/open.js";
@@ -58,7 +58,24 @@ import { landing, rootOf } from "./lib/tabs.js";
 import { focusCommand } from "./lib/preview.js";
 import { iconFor } from "./lib/icons.js";
 import { projectIcon } from "./lib/icon-view.js";
-import { FOCUS_BOARD, LAUNCHED, BOARD_KEYS, OPEN, REPO, ICONS, ALL, UPDATE, SETTINGS, PINNED, PINNED_PROJECTS, CLEARED, REPLIES, BACK } from "./lib/shared.js";
+import {
+  FOCUS_BOARD,
+  LAUNCHED,
+  BOARD_KEYS,
+  OPEN,
+  REPO,
+  ICONS,
+  ALL,
+  UPDATE,
+  SETTINGS,
+  PINNED,
+  PINNED_PROJECTS,
+  CLEARED,
+  REPLIES,
+  BACK,
+  GOTO,
+  PICK,
+} from "./lib/shared.js";
 import { waitingRows, AWAY_MS, clearKey } from "./lib/waiting.js";
 import { projectAlerts, trackArrivals, awayItems } from "./lib/alerts.js";
 import { sessionOf, TRANSCRIPT, lastReply, replyLine } from "./lib/reply.js";
@@ -131,6 +148,7 @@ export class Rail {
     this.shown = boardShown();
     this.keys = shared(BOARD_KEYS) === true;
     this.launched = shared(LAUNCHED);
+    this.pickN = shared(PICK)?.n;
     // Pins outlive a restart: the rail keeps them in its localStorage and shares them with the project menu.
     if (!Array.isArray(shared(PINNED_PROJECTS))) setShared(PINNED_PROJECTS, savedPins());
     this.pinsKey = JSON.stringify(shared(PINNED_PROJECTS));
@@ -285,6 +303,7 @@ export class Rail {
   watch(cx) {
     if (this.repick && Date.now() >= this.repick.at) {
       run(this.repick.c.name, this.repick.c.args);
+      if (this.repick.stopped) this.pull();
       this.repick = null;
       this.repickedAt = Date.now();
     }
@@ -320,6 +339,11 @@ export class Rail {
       localStorage.setItem(PINS_KEY, pinsKey);
     }
     this.tabs = this.tabsNow();
+    const picked = shared(PICK);
+    if (picked && picked.n !== this.pickN) {
+      this.pickN = picked.n;
+      this.pick(picked.root);
+    }
     this.look(cx);
     const f = focused(),
       term = f?.terminal ?? f?.agent ?? null,
@@ -482,13 +506,13 @@ export class Rail {
       });
   }
 
-  // ⌘W in the nebula layout: a tab with a running agent asks first (nebula-box close-tab.js); any other closes at
+  // ⌘W in the nebula layout: a tab with a session, asleep or stopped too, asks first (nebula-box close-tab.js); any other closes at
   // once, as Herdr's own ⌘W does (which still asks before a workspace's last tab).
   closeTab() {
     const f = focused();
     if (!f?.tab) return;
-    const agents = liveAgentsIn(terminals(), f.tab);
-    if (!agents) {
+    const sessions = sessionsIn(terminals(), f.tab);
+    if (!sessions) {
       run("tab.close", { id: f.tab });
       return;
     }
@@ -496,7 +520,7 @@ export class Rail {
       spaces()
         .flatMap((s) => s.tabs ?? [])
         .find((t) => t.id === f.tab)?.name ?? "";
-    openOverlay({ mod: "nebula-box", kind: "dialog", modal: true, width: 460, height: 170, props: { role: "close-tab", tab: f.tab, name, agents } });
+    openOverlay({ mod: "nebula-box", kind: "dialog", modal: true, width: 460, height: 170, props: { role: "close-tab", tab: f.tab, name, sessions } });
   }
 
   // ⌘⇧T while a terminal has the keys: ask, then open a shell in that terminal's folder (nebula-box terminal.js).
@@ -716,17 +740,28 @@ export class Rail {
   }
 
   // Switches to a project, like switching a workspace: the board shows it, the main area its agent
-  // (lib/tabs.js landing). A project with no live agent only changes the board. A click on the icon also
+  // (lib/tabs.js landing). The project you left must never keep the keys, or a paste lands in its agent: with only
+  // stopped sessions here one is shown as it is (not woken) with the board's cursor on it, and with none the old pane
+  // stays in view; either way the board takes the keys. A click on the icon also
   // gives this bar the keyboard (mod.json makes the mod focusable), which raced the agent's focus and
   // left the old agent shown, so watch() asks once more a beat later and the bar ignores that "focus".
   pick(root) {
     setShared(REPO, root);
     const row = landing(this.model, root, this.lastIn[root]);
-    if (!row) return;
-    const c = focusCommand(row);
+    if (!row) {
+      this.repick = null; // a pick just before this one must not take the keys back
+      if (!boardShown()) run("layout.show", { id: "board" });
+      this.pull();
+      return;
+    }
+    const c = focusCommand(row),
+      stopped = row.exited && boardShown(); // folded: its own sleep screen has the keys, and Enter there wakes it
     run(c.name, c.args);
     // A tab of its own first (terminal.keep); the re-pick then shows the agent there.
-    this.repick = { c: c.name === "terminal.keep" ? { name: "agent.focus", args: { terminal: row.address } } : c, at: Date.now() + REPICK_MS };
+    this.repick = { c: c.name === "terminal.keep" ? { name: "agent.focus", args: { terminal: row.address } } : c, at: Date.now() + REPICK_MS, stopped };
+    if (!stopped) return;
+    setShared(GOTO, { id: row.address, n: Math.random() });
+    this.pull();
   }
 
   // ⌘1 to ⌘9: shows the nth project and flashes its name; a newer pick replaces the flash.

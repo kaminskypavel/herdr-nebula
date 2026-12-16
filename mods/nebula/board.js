@@ -99,7 +99,6 @@ import {
   NOTHING_WAITING,
   NOTHING_DONE,
   NOTHING_TO_UNARCHIVE,
-  HIDDEN_TEXT,
 } from "./lib/flash.js";
 import { hintContext, hintPairs, hintLine, awayParts, HELP_SIZE } from "./lib/hints.js";
 import { jumpSize } from "./lib/jump.js";
@@ -1459,8 +1458,8 @@ export class Board {
     }
     if (!actionsFor(row, Boolean(launch)).some((a) => a.id === action)) return;
     if (action === "hide") {
-      setShared(HIDDEN, withHidden(shared(HIDDEN), row.nebula.id));
-      this.say(HIDDEN_TEXT, undefined, cx);
+      // Nothing brings a hidden session back, so it asks, as Delete does.
+      box(460, 150 + rh(110), { role: "archive-confirm", hide: row.nebula.id, title: row.title });
     } else if (action === "resume") this.show(row, cx);
     else if (action === "rename") box(460, 190, { role: "rename", tab: row.tab, name: row.title === NEW_SESSION ? "" : (row.tabName ?? row.title) });
     else if (action === "archive" && mergeSettings(shared(SETTINGS)).confirmArchive)

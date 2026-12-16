@@ -20,6 +20,7 @@ const PER_WINDOW = new Set([
   K.DRAFT,
   K.FLASH,
   K.GOTO,
+  K.PICK,
   K.REPLIES, // a cache of agents' lines, read again per window
   K.BACK, // this window's return from away
   K.RECENT_TOASTS, // alerts this window showed (dedupe)

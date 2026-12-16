@@ -10,7 +10,7 @@ import { props, closeOverlay, openOverlay, theme, shared, setShared, terminals, 
 import { STORE, reposWith } from "./lib/repos.js";
 import { buildBoard } from "./lib/viewmodel.js";
 import { COLOR } from "./lib/status.js";
-import { OPEN, REPO, SUMMARY, ICONS } from "./lib/shared.js";
+import { OPEN, REPO, PICK, SUMMARY, ICONS } from "./lib/shared.js";
 import { iconFor } from "./lib/icons.js";
 import { projectIcon } from "./lib/icon-view.js";
 import { summarize, currentOpen, openProject, closeProject, pickerRows, sessionsLabel, PICKER_ROWS_MAX } from "./lib/open.js";
@@ -70,7 +70,7 @@ export class Projects {
       cx.notify();
     } else {
       setShared(OPEN, openProject(open, row.root));
-      setShared(REPO, row.root);
+      setShared(PICK, { root: row.root, n: Math.random() });
       closeOverlay(props()?.overlay);
     }
   }

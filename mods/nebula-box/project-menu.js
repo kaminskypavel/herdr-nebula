@@ -7,7 +7,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, openOverlay, setShared, shared, theme, exec, run, notify, spaces, panes } from "herdr";
 import { planTerminal, runSteps, placedSpaces } from "./lib/launch.js";
-import { OPEN, REPO, PINNED_PROJECTS } from "./lib/shared.js";
+import { OPEN, PICK, PINNED_PROJECTS } from "./lib/shared.js";
 import { togglePinned } from "./lib/rail.js";
 import { closeProject } from "./lib/open.js";
 import { fs } from "./lib/scale.js";
@@ -47,7 +47,7 @@ export class ProjectMenu {
     else if (id === "close") {
       const r = closeProject(p.open ?? [], p.root, p.selected ?? null);
       setShared(OPEN, r.open);
-      if (r.select) setShared(REPO, r.select);
+      if (r.select) setShared(PICK, { root: r.select, n: Math.random() });
     } else if (id === "remove") {
       openOverlay({ mod: "nebula-box", kind: "dialog", modal: true, width: 440, height: 200, props: { role: "remove-project", root: p.root, name: p.name } });
     }

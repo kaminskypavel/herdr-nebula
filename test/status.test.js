@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { statusOf, withSeen, liveAgentsIn, COLOR } from "../mods/nebula/lib/status.js";
+import { statusOf, withSeen, sessionsIn, COLOR } from "../mods/nebula/lib/status.js";
 
 test("Herdr statuses blocked, working, done and idle map to needs you, working, unseen and seen", () => {
   assert.equal(statusOf({ status: "blocked" }), "needs");
@@ -51,14 +51,18 @@ test("withSeen: a done agent you looked at reads idle, the rest stay as the core
   );
 });
 
-test("liveAgentsIn counts a tab's running agents, not its shells or stopped ones", () => {
+test("sessionsIn counts a tab's sessions, running, asleep or stopped, not its shells", () => {
   const tab = { "herdr.tab": "tb1" };
   const ts = [
     { status: "working", labels: tab, state: "live" },
     { status: "idle", labels: tab, state: "live" },
     { status: null, labels: tab, state: "live", program: { name: "zsh", shell: true } },
     { status: "idle", labels: { "herdr.tab": "tb2" }, state: "live" },
+    { status: null, labels: { "herdr.tab": "tb4", "nebula.session": "claude:s1", "nebula.asleep": "1" }, state: "live", program: { name: "zsh", shell: true } },
+    { status: null, labels: { "herdr.tab": "tb5" }, state: "live", program: { name: "zsh", shell: true } },
   ];
-  assert.equal(liveAgentsIn(ts, "tb1"), 2);
-  assert.equal(liveAgentsIn(ts, "tb3"), 0);
+  assert.equal(sessionsIn(ts, "tb1"), 2);
+  assert.equal(sessionsIn(ts, "tb3"), 0);
+  assert.equal(sessionsIn(ts, "tb4"), 1); // asleep: ⌘W still asks
+  assert.equal(sessionsIn(ts, "tb5"), 0); // a plain shell closes at once
 });

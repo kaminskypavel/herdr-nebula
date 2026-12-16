@@ -61,12 +61,16 @@ export function allFolded({ folded, bands }, repos, tab) {
 
 // Picking a project (its icon or ⌘n) shows one of its agents in the main area, like switching a
 // workspace: the one the user last looked at there while it is still live, else the most urgent
-// (needs you, working, unseen, seen). Archived and nebula rows never count. -> the row, or null.
+// (needs you, working, unseen, seen). With none live, a stopped one (asleep, exited) that still has its pane, the last
+// looked at first, so the project you left never stays in front. Archived and nebula rows never count. -> the row, or null.
 // `model` is buildBoard's, `last` the terminal address last focused in that project.
 export function landing(model, root, last) {
   const repo = model.repos.find((r) => r.root === root);
-  const rows = (repo?.bands ?? []).flatMap((b) => b.rows).filter((r) => r.kind !== "nebula" && !r.archived && r.address && !r.exited);
-  return rows.find((r) => r.address === last) ?? byStatus(rows)[0] ?? null;
+  const rows = (repo?.bands ?? []).flatMap((b) => b.rows).filter((r) => r.kind !== "nebula" && !r.archived && r.address),
+    live = rows.filter((r) => !r.exited),
+    stopped = rows.filter((r) => r.exited && r.pane),
+    seen = (list) => list.find((r) => r.address === last);
+  return seen(live) ?? byStatus(live)[0] ?? seen(stopped) ?? stopped[0] ?? null;
 }
 
 // The project root holding terminal `address` in buildBoard's model, or null.
