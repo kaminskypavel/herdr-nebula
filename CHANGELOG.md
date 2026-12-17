@@ -1,5 +1,44 @@
 # Changelog
 
+## v0.3.0-rc.1 (2026-12-17)
+
+Release candidate. Agents move into their own worktrees, sleep shows where they left off, Antigravity joins Claude Code and Codex, and plain terminals live on the board.
+
+### Agents
+- Antigravity (`agy`) as an agent, beside Claude Code and Codex, when it is installed.
+- An agent that wants its own checkout runs `herdr-nebula worktree <branch>`; when its turn ends it resumes inside the worktree, as a tab in that worktree's Herdr space, so the board and Herdr's phone app list it there. A session working in another checkout than its space's moves there once it is done.
+- A `/rename` inside Claude renames its tab and board row.
+- Claude sessions from the board add the English meaning to quoted Hebrew.
+
+### Sleep
+- A sleeping agent's pane keeps its last exchange, faded, with "Asleep. Enter wakes it" under it; Enter wakes it in place.
+- z asks before putting an agent to sleep.
+- Keep awake, in a session's right-click menu, keeps an important agent from sleeping (Herdr's pin); a coffee cup marks it.
+
+### Board
+- Plain terminals are listed, as one quiet line. Open terminal on a project or worktree, or ⌃T / ⌘⇧T, opens a shell tab in its workspace.
+- Pin and Unpin in a session's right-click menu.
+- Right-click an agent's pane to copy a link's path or address.
+- Manual sort: ⌥↑ and ⌥↓ move a session within its worktree.
+- A collapse / expand all button in the header; one header style; no repeated project row.
+- Live sessions read white; asleep and stopped ones are one smaller, dim line.
+- A project's icon shows the working star while one of its agents works, and the selected project stands out.
+- The List view is gone; Tree, Cards and Columns remain.
+- General workspace (experimental, Settings › General): a tab for questions and research tied to no project.
+
+### Safety
+- Every delete asks first, asleep and stopped sessions too; Cancel leaves the session as it was.
+- ⌘W asks before closing a tab whose agent is still running.
+- Switching projects leaves the old session's pane, so a prompt never lands in the wrong agent.
+
+### Fixes
+- Herdr's Files and Changes buttons open their side panel.
+- Closed sessions keep their names; deleting a session stays in its project.
+- A new session starts in the selected worktree, else the default branch.
+- Worktrees Claude Code made in `<repo>/.claude/worktrees` can be removed.
+- Sessions name themselves again on Herdr 0.1.16; takes Herdr 0.1.18's window visibility, palette entries and Dock badge.
+- Project logos refresh every 10 minutes; a root icon beats a nested one.
+
 ## v0.2.0 (2026-11-15)
 
 Attention first: Up next shows who waits on you, alerts reach the window you are using, and every Herdr window shares one state.
