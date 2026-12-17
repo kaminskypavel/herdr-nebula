@@ -11,7 +11,7 @@ import { pinnable } from "./pin.js";
 const ALL = [
   { id: "resume", label: "Resume", key: "⇧R", resume: true, icon: "mods/nebula/icons/play.svg" },
   { id: "sleep", label: "Sleep", key: "z", live: true, icon: "mods/nebula/icons/moon.svg" },
-  { id: "awake", label: "Keep awake", key: "", pin: true, icon: "mods/nebula/icons/sun.svg" },
+  { id: "awake", label: "Keep awake", key: "", pin: true, icon: "mods/nebula/icons/coffee.svg" },
   { id: "pin", label: "Pin", key: "s", pin: true, icon: "mods/nebula/icons/pin.svg" },
   { id: "rename", label: "Rename", key: "r", tab: true, icon: "mods/nebula/icons/pencil.svg" },
   { id: "relaunch", label: "Relaunch with same setup", key: "⇧P", launch: true, icon: "mods/nebula/icons/rotate-ccw.svg" },

@@ -215,6 +215,8 @@ export function entering(el, phase, id) {
     .transition("opacity", ENTER);
 }
 
+// The coffee cup beside the title of an agent kept awake (Herdr's pin): the sleep timer leaves it alone.
+export const awakeIcon = (t) => svg("mods/nebula/icons/coffee.svg").size(11).flex_none().text_color(t.accent);
 export const badge = (text, t) => div().flex_none().px(4).rounded(3).border(1).border_color(t.border).text_size(fs(11)).text_color(t.muted).child(text);
 
 // A 3px bar down the left edge of a row, inset 6px top and bottom: red for needs you, the accent for the
@@ -289,6 +291,7 @@ export function sessionLine(row, t, { selected, indent = 14, click = null, pinne
                 .gap(10)
                 .child(title({ ...row, title: text.title }, t, look))
                 .when(Boolean(row.badge), (el) => el.child(badge(row.badge, t)))
+                .when(Boolean(row.awake), (el) => el.child(awakeIcon(t)))
                 .when(Boolean(meta), (el) => el.child(meta)),
             )
             .when(Boolean(text.sub), (el) => el.child(div().min_w(0).truncate().text_size(fs(12)).text_color(t.muted).child(text.sub))),

@@ -55,7 +55,7 @@ import {
 import { putToSleep, hasExited, paintAsleep } from "./sleeper.js";
 import { canResume, resumeCommand } from "./lib/resume.js";
 import { sleepVerdict } from "./lib/sleep.js";
-import { ASLEEP, HERDR_PINNED, SESSION, AUTOTITLE, CLAUDETITLE, LAUNCHNAME, claudeTitleFile, renamedTitle } from "./lib/labels.js";
+import { ASLEEP, SESSION, AUTOTITLE, CLAUDETITLE, LAUNCHNAME, claudeTitleFile, renamedTitle } from "./lib/labels.js";
 import { railOrder } from "./lib/rail.js";
 import { STORE, projectList, reposWith, rootsKey, listCheckouts, commonDirOf, tilde } from "./lib/repos.js";
 import { REFOCUS_MS, findNode, moveStep } from "./lib/focus.js";
@@ -168,8 +168,6 @@ const rowActionOf = (k, m) => {
 };
 
 const COLUMN_TYPES = ["project", "worktree", "session"];
-// Keep awake is Herdr's pin, a label on the terminal, so it reads right on an asleep agent too.
-const isAwake = (address) => Boolean(address && terminals().find((t) => t.address === address)?.labels?.[HERDR_PINNED]);
 const DOUBLE_CLICK_MS = 400;
 const STAY_MS = 4000; // after a delete, how long the board keeps to that project while Herdr refocuses (deleteProps)
 const ICONS_EVERY = 10 * 60000; // how often the board looks again for each project's logo file
@@ -1477,7 +1475,7 @@ export class Board {
     if (action === "awake") {
       // Herdr's own pin: the sleep timer counts a pinned agent as in view (rail.js inView).
       if (!pinnable(row)) return;
-      const on = !isAwake(row.address);
+      const on = !row.awake;
       run("terminal.pin", { terminal: row.address, pinned: on });
       this.say(awakeFlash(row.title, on), undefined, cx);
       return;
@@ -1563,8 +1561,8 @@ export class Board {
     const row = item.row,
       continueTo = continueTargets(this.all, row.id),
       pinned = shared(PINNED) === row.address,
-      awake = isAwake(row.address),
-      list = actionsFor({ ...row, editors: this.editors, editor: shared(SETTINGS)?.editor, continueTo, pinned, awake }, Boolean(row.launch));
+      awake = Boolean(row.awake),
+      list = actionsFor({ ...row, editors: this.editors, editor: shared(SETTINGS)?.editor, continueTo, pinned }, Boolean(row.launch));
     const sub = continueItems(continueTo); // the Move to › submenu, shown in the same popup
     const height = 10 + Math.max(list.length * 31 + list.filter((a) => a.sep).length * 9, continueTo.length ? sub.length * 31 + 9 : 0);
     openOverlay({

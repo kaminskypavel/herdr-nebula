@@ -184,6 +184,12 @@ test("an exited row with a known conversation says Enter resumes; a sleeping one
   assert.equal(asleep.age, "asleep · Enter resumes");
 });
 
+test("a row kept awake (Herdr's pin) says so, for its coffee cup; an unpinned one does not", () => {
+  assert.equal(exitedRow({ "herdr.pinned": "1" }).awake, true);
+  assert.equal(exitedRow({ "herdr.pinned": "" }).awake, false);
+  assert.equal(exitedRow({}).awake, false);
+});
+
 test("an unreadable session label is no session; an asleep mark without a conversation resumes nothing", () => {
   assert.equal(exitedRow({ "nebula.session": "claude:a b; rm" }).session, null);
   assert.equal(exitedRow({ "nebula.session": "claude:a b; rm" }).age, "exited");

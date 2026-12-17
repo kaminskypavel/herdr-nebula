@@ -13,8 +13,18 @@ test("launch labels read back as written", () => {
     "nebula.claudetitle": "Fix login",
     "nebula.session": "claude:s1",
     "nebula.asleep": "1",
+    "herdr.pinned": "1",
   });
-  assert.deepEqual(out, { board: true, launch, prompt: "fix login", autotitle: "Fix login", claudetitle: "Fix login", session: "claude:s1", asleep: true });
+  assert.deepEqual(out, {
+    board: true,
+    launch,
+    prompt: "fix login",
+    autotitle: "Fix login",
+    claudetitle: "Fix login",
+    session: "claude:s1",
+    asleep: true,
+    awake: true,
+  });
 });
 
 test("label values that are not valid JSON are ignored", () => {
@@ -31,7 +41,7 @@ test("terminals without labels are not board launched", () => {
   assert.equal(isBoardLaunched(undefined), false);
   assert.equal(isBoardLaunched({}), false);
   assert.equal(isBoardLaunched(launchLabels(launch)), true);
-  assert.deepEqual(readLabels(null), { board: false, launch: null, prompt: "", autotitle: "", claudetitle: "", session: "", asleep: false });
+  assert.deepEqual(readLabels(null), { board: false, launch: null, prompt: "", autotitle: "", claudetitle: "", session: "", asleep: false, awake: false });
 });
 
 test("a prompt label drops the CLI's pasted_content tags, so a title made from it does too", () => {

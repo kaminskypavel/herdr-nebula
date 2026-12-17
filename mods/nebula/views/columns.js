@@ -1,7 +1,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { columnsModel, projectItems } from "../lib/viewmodel.js";
-import { ball, rowDot, badge, breathing, entering, metaLine, nudged, portLinks, title, ageColor } from "./row.js";
+import { ball, rowDot, awakeIcon, badge, breathing, entering, metaLine, nudged, portLinks, title, ageColor } from "./row.js";
 import { rowLook } from "../lib/rowstyle.js";
 import { fs } from "../lib/scale.js";
 
@@ -38,7 +38,8 @@ function mini(row, t, selected, click, menu, pinned, openPort, enter) {
         .gap(6)
         .items_center()
         .child(title(row, t).text_size(fs(12)))
-        .when(Boolean(row.badge), (el) => el.child(badge(row.badge, t))),
+        .when(Boolean(row.badge), (el) => el.child(badge(row.badge, t)))
+        .when(Boolean(row.awake), (el) => el.child(awakeIcon(t))),
     )
     .child(
       h_flex()
@@ -182,7 +183,8 @@ function sessionRowLine(row, t, selected, focused, click, menu, pinned, openPort
         .items_center()
         .child(rowDot(row, t))
         .child(title(row, t, look).flex_1().text_size(fs(13)))
-        .when(Boolean(row.badge), (el) => el.child(badge(row.badge, t))),
+        .when(Boolean(row.badge), (el) => el.child(badge(row.badge, t)))
+        .when(Boolean(row.awake), (el) => el.child(awakeIcon(t))),
     )
     .child(
       h_flex()

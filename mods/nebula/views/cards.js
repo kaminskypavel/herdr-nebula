@@ -3,7 +3,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { listItems } from "../lib/viewmodel.js";
 import { NO_MATCH } from "../lib/arrange.js";
 import { ALL } from "../lib/tabs.js";
-import { rowDot, badge, drawItem, entering, metaLine, nudged, portLinks, title, ageColor } from "./row.js";
+import { rowDot, awakeIcon, badge, drawItem, entering, metaLine, nudged, portLinks, title, ageColor } from "./row.js";
 import { rowLook } from "../lib/rowstyle.js";
 import { clampLines, subSummary } from "../lib/prompt.js";
 import { fs, rh } from "../lib/scale.js";
@@ -86,6 +86,7 @@ function card(row, t, selected, click, menu, pinned, openPort, enter, width, dra
             .child(title(row, t, look).text_size(fs(13))),
         )
         .when(Boolean(row.badge), (el) => el.child(badge(row.badge, t)))
+        .when(Boolean(row.awake), (el) => el.child(awakeIcon(t)))
         .child(
           div()
             .flex_none()

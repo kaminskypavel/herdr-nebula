@@ -56,6 +56,7 @@ export function readLabels(labels) {
     claudetitle: text(l[CLAUDETITLE]),
     session: text(l[SESSION]),
     asleep: Boolean(text(l[ASLEEP])),
+    awake: Boolean(text(l[HERDR_PINNED])), // Keep awake (Herdr's pin): the row shows a coffee cup
   };
 }
 
