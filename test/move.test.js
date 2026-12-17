@@ -73,3 +73,8 @@ test("movedLabels carries the nebula labels but the move and asleep marks, and p
   assert.deepEqual(JSON.parse(out["nebula.launch"]), { harness: "claude", checkout: "/w/x", origin: "/w/app" });
   assert.equal(movedLabels({ "nebula.asleep": "1" }, "/w/x", true)["nebula.asleep"], "1"); // moved asleep, not woken
 });
+
+test("movedLabels keeps Herdr's pin, so a kept-awake session stays awake after a move", () => {
+  assert.equal(movedLabels({ "herdr.pinned": "1" }, "/w/x")["herdr.pinned"], "1");
+  assert.equal(movedLabels({ "herdr.pinned": "" }, "/w/x")["herdr.pinned"], undefined); // unpinned: not carried
+});

@@ -6,9 +6,12 @@ import { pinnable } from "./pin.js";
 // resume: only where the agent has left and its conversation is known (Enter does the same);
 // live: only on an agent still running (it sleeps: its CLI stops, Enter resumes it);
 // pin: on any row with a terminal (lib/pin.js pinnable); on the pinned row it reads Unpin and is drawn active.
+// awake: also on any row with a terminal; Keep awake sets Herdr's own pin (terminal.pin), which the sleep
+// timer leaves alone, and on an awake row it reads Let it sleep and is drawn active.
 const ALL = [
   { id: "resume", label: "Resume", key: "⇧R", resume: true, icon: "mods/nebula/icons/play.svg" },
   { id: "sleep", label: "Sleep", key: "z", live: true, icon: "mods/nebula/icons/moon.svg" },
+  { id: "awake", label: "Keep awake", key: "", pin: true, icon: "mods/nebula/icons/sun.svg" },
   { id: "pin", label: "Pin", key: "s", pin: true, icon: "mods/nebula/icons/pin.svg" },
   { id: "rename", label: "Rename", key: "r", tab: true, icon: "mods/nebula/icons/pencil.svg" },
   { id: "relaunch", label: "Relaunch with same setup", key: "⇧P", launch: true, icon: "mods/nebula/icons/rotate-ccw.svg" },
@@ -62,7 +65,9 @@ const rowActions = (row, hasLaunch) =>
       ? editorItems(row.editors, row.editor) // Open in <the Settings pick>, Reveal in Finder (lib/editors.js)
       : a.id === "pin" && row.pinned
         ? [{ ...a, label: "Unpin", active: true }]
-        : [a],
+        : a.id === "awake" && row.awake
+          ? [{ ...a, label: "Let it sleep", active: true }]
+          : [a],
   );
 
 // A worktree the board may remove: one in <repo>-worktrees/ (wt's folder) or <repo>/.claude/worktrees/ (Claude Code's).

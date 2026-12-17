@@ -22,6 +22,7 @@ const short = (s) => {
 export const archivedFlash = (title) => `Archived '${short(title)}' · u undo`; // it also sleeps (board.js sleepArchived)
 export const unarchivedFlash = (title) => `Unarchived '${short(title)}'`;
 export const asleepFlash = (title) => `Asleep: ${short(title)}`;
+export const awakeFlash = (title, on) => (on ? `Kept awake: ${short(title)}` : `Sleeps when idle: ${short(title)}`);
 export const resumingFlash = (title) => `Resuming ${short(title)}`;
 export const startedFlash = (project, branch) => `Started in ${[project, branch].filter(Boolean).join(" / ")}`;
 

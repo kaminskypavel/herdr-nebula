@@ -6,7 +6,7 @@
 // space, so a session resumed in its old terminal stayed filed under the main checkout. Claude keeps writing the
 // transcript where it began, so lookups by session id still find it. Pure; no herdr imports.
 import { parseSession, resumeArgs, resumeCommand } from "./resume.js";
-import { ASLEEP, LAUNCH, MOVE } from "./labels.js";
+import { ASLEEP, HERDR_PINNED, LAUNCH, MOVE } from "./labels.js";
 
 // A branch name the command accepts: git's rules, narrowed to what reads well as a folder.
 const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
@@ -54,11 +54,12 @@ export const misfiled = (spaceFolder, checkout) => Boolean(spaceFolder && checko
 
 /**
  * The new terminal's labels: the old one's nebula.* (name, session, prompt), never the move mark, the asleep mark
- * only for a session moved `asleep` (not resumed), and the launch's checkout `to`.
+ * only for a session moved `asleep` (not resumed), the launch's checkout `to`, and Herdr's pin (Keep awake).
  */
 export function movedLabels(labels, to, asleep = false) {
   const out = {};
-  for (const [k, v] of Object.entries(labels ?? {})) if (k.startsWith("nebula.") && k !== MOVE && (asleep || k !== ASLEEP) && v) out[k] = v;
+  for (const [k, v] of Object.entries(labels ?? {}))
+    if ((k.startsWith("nebula.") || k === HERDR_PINNED) && k !== MOVE && (asleep || k !== ASLEEP) && v) out[k] = v;
   let launch = {};
   try {
     launch = JSON.parse(out[LAUNCH] ?? "{}") ?? {};

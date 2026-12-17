@@ -17,6 +17,7 @@ export const ASLEEP = "nebula.asleep";
 export const LAUNCHNAME = "nebula.launchname";
 // The worktree `herdr-nebula worktree` asked this session to move into once its turn ends (lib/move.js).
 export const MOVE = "nebula.move";
+export const HERDR_PINNED = "herdr.pinned"; // Herdr's own pin (terminal.pin), set by Keep awake: the sleep timer skips it
 
 export const isBoardLaunched = (labels) => Boolean(labels?.[BOARD]);
 

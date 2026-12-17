@@ -183,6 +183,18 @@ test("an exited board launch offers relaunch and delete (and the rest)", () => {
   assert.ok(ids.includes("relaunch") && ids.includes("delete"));
 });
 
+test("Keep awake is on any row with a terminal; on an awake one it reads Let it sleep, drawn active", () => {
+  const awake = (row) => actionsFor(row, false).find((a) => a.id === "awake");
+  const live = { archived: false, tab: "x", address: "t1", exited: false, session: "claude:s1" };
+  assert.deepEqual([awake(live).label, Boolean(awake(live).active)], ["Keep awake", false]);
+  assert.deepEqual([awake({ ...live, awake: true }).label, awake({ ...live, awake: true }).active], ["Let it sleep", true]);
+  assert.equal(awake({ ...live, exited: true }).label, "Keep awake"); // an asleep agent can be kept awake for next time
+  assert.equal(awake({ ...live, address: null }), undefined); // no terminal, nothing to pin
+  assert.equal(awake({ kind: "nebula", address: "t1" }), undefined);
+  const ids = actionsFor(live, false).map((a) => a.id);
+  assert.equal(ids.indexOf("awake"), ids.indexOf("sleep") + 1); // next to Sleep
+});
+
 test("Resume is offered only where the agent left and its conversation is known; Sleep only on a running agent", () => {
   const ids = (row) => actionsFor(row, false).map((a) => a.id);
   const live = { archived: false, tab: "x", address: "t1", exited: false, session: "claude:s1" };
