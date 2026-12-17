@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/release.mjs notes "$GITHUB_REF_NAME" > notes.md
-      - run: gh release create "$GITHUB_REF_NAME" --title "herdr-nebula $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+      # A tag with a suffix (v0.3.0-rc.1) is a prerelease: GitHub never marks it Latest.
+      - run: gh release create "$GITHUB_REF_NAME" --title "herdr-nebula $GITHUB_REF_NAME" --notes-file notes.md --verify-tag $([[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease)
         env:
           GH_TOKEN: ${{ github.token }}

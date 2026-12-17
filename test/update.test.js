@@ -82,6 +82,18 @@ test("the notes since the installed version come from the CHANGELOG, newest firs
   );
   assert.equal(notesOf(log, "v0.2.0-1-gdef"), "- two");
   assert.equal(notesOf(log, "abc"), null);
+  // A release candidate is its own version: the final release after it still shows, and its own notes read back.
+  const rc = "## v0.3.0 (2026-12-20)\n\n- final\n\n## v0.3.0-rc.1 (2026-12-17)\n\n- candidate\n\n## v0.2.0 (2026-11-20)\n\n- two\n";
+  assert.deepEqual(
+    notesSince(rc, "v0.3.0-rc.1").map((x) => x.version),
+    ["v0.3.0"],
+  );
+  assert.deepEqual(
+    notesSince(rc, "v0.3.0-rc.1-2-gabc").map((x) => x.version),
+    ["v0.3.0"],
+  );
+  assert.equal(notesOf(rc, "v0.3.0-rc.1"), "- candidate");
+  assert.equal(notesOf(rc, "v0.3.0"), "- final");
   assert.equal(updatedNotice({ version: "v0.2.0" }).title, "herdr-nebula updated to v0.2.0");
   assert.equal(updatedNotice({ version: "v0.2.0-3-gabc1234" }).title, "herdr-nebula updated to v0.2.0");
   const { releasedSince } = await import("../mods/nebula/lib/update.js");

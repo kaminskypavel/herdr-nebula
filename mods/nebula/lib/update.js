@@ -105,14 +105,18 @@ export function reportIn(stdout) {
   }
 }
 
-// The CHANGELOG's sections newer than `version` (a tag like v0.1.0, or git describe's v0.1.0-3-gabc, which
-// counts as v0.1.0): "## vX" headings, newest first, up to the installed one. -> [{ version, text }] where text
-// is the section's body (markdown). Without a known version, only the newest section.
+// The release a version is, prerelease kept (v0.3.0-rc.1), or null when it is no tag (a bare commit).
+const baseOf = (version) => (/^v\d+\.\d+\.\d+/.test(releaseTag(version)) ? releaseTag(version) : null);
+const SECTION = /^## (v\d+\.\d+\.\d+\S*)[^\n]*\n([\s\S]*)$/;
+
+// The CHANGELOG's sections newer than `version` (a tag like v0.1.0 or v0.3.0-rc.1, or git describe's
+// v0.1.0-3-gabc, which counts as v0.1.0): "## vX" headings, newest first, up to the installed one.
+// -> [{ version, text }] where text is the section's body (markdown). Without a known version, only the newest section.
 export function notesSince(changelog, version) {
-  const base = String(version ?? "").match(/^v\d+\.\d+\.\d+/)?.[0] ?? null;
+  const base = baseOf(version);
   const out = [];
   for (const part of String(changelog ?? "").split(/\n(?=## v\d)/)) {
-    const m = part.match(/^## (v\d+\.\d+\.\d+)[^\n]*\n([\s\S]*)$/);
+    const m = part.match(SECTION);
     if (!m) continue;
     if (m[1] === base) break;
     out.push({ version: m[1], text: m[2].trim() });
@@ -123,11 +127,11 @@ export function notesSince(changelog, version) {
 
 // One version's section of the CHANGELOG, or null (what the installed version brought).
 export function notesOf(changelog, version) {
-  const base = String(version ?? "").match(/^v\d+\.\d+\.\d+/)?.[0];
+  const base = baseOf(version);
   if (!base) return null;
   const part = String(changelog ?? "")
     .split(/\n(?=## v\d)/)
-    .find((x) => x.startsWith(`## ${base}`));
+    .find((x) => x.match(SECTION)?.[1] === base);
   return part ? part.replace(/^## [^\n]*\n/, "").trim() : null;
 }
 
