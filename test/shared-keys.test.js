@@ -13,6 +13,7 @@ const PER_WINDOW = new Set([
   K.LAUNCHED,
   K.BOARD_KEYS,
   K.ROW_ACTION, // a one-shot signal from a dialog to this window's board
+  K.DELETED, // the same, for sessions the delete confirm ends
   K.RESUMED, // nebula session -> terminal this window resumed it into
   K.UPDATE, // each window's own update check
   K.SUMMARY,

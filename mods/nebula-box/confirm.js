@@ -9,11 +9,12 @@
 // the same check runs, the removal starts ticked, and Delete runs `wt remove` alone.
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, theme, exec } from "herdr";
+import { props, closeOverlay, theme, exec, setShared } from "herdr";
 import { planDelete, planRemove, removeLabel, summarizeCheck, settleRemove, forceCount, recheckRemove } from "./lib/actions.js";
 import { WT_TIMEOUT } from "./lib/launch.js";
 import { button, dialogTitle, escapeKey, doCmd } from "./ui.js";
 import { fs } from "./lib/scale.js";
+import { DELETED } from "./lib/shared.js";
 
 const SHOWN = 6;
 // The dialog may be closed while the work runs; a redraw of a closed view throws.
@@ -67,7 +68,9 @@ export class Confirm {
     cx.spawn(
       async (cx) => {
         if (!this.killed) {
-          for (const step of p.sessions?.length ? p.sessions.flatMap(planDelete) : planDelete(p)) {
+          const ending = p.sessions?.length ? p.sessions : [p];
+          setShared(DELETED, { terminals: ending.map((s) => s.terminal).filter(Boolean), n: Date.now() }); // ended on purpose
+          for (const step of ending.flatMap(planDelete)) {
             const r = await doCmd(step.name, step.args);
             // The tab may already be gone once its terminal ended.
             if (r.code !== 0 && step.name === "terminal.kill") {

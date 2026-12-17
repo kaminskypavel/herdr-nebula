@@ -74,6 +74,7 @@ import {
   FOCUS_BOARD,
   BOARD_KEYS,
   ROW_ACTION,
+  DELETED,
   RESUMED,
   PINNED,
   OPEN,
@@ -202,6 +203,7 @@ export class Board {
     this.has = false;
     this.asked = shared(FOCUS_BOARD);
     this.acted = shared(ROW_ACTION)?.n ?? 0;
+    this.deletedN = shared(DELETED)?.n ?? 0;
     this.flashN = shared(FLASH)?.n ?? 0;
     this.gotoN = shared(GOTO)?.n ?? 0;
     this.flash = null; // the status line's message: { text, until } (lib/flash.js)
@@ -286,7 +288,7 @@ export class Board {
     this.hasNebula = false; // nebula's db or config exists: the empty state then offers an import
     this.nebula = []; // resumable sessions no tab holds (lib/history.js): nebula's, and Herdr ones whose tab closed
     this.seenSessions = null; // { address -> { row, repo, band, claude } } the sessions with a conversation at the last sync
-    this.deleting = new Set(); // addresses the user is deleting on purpose (not remembered as closed)
+    this.deleting = new Set(); // addresses the delete confirm ended on purpose (DELETED): not remembered as closed
     this.sleepingNow = new Set(); // archived agents being put to sleep (sleepArchived)
     this.archSleptAt = 0;
     this.archivedCounts = {}; // { [project root]: archived sessions } for the Archived bar
@@ -427,8 +429,17 @@ export class Board {
           const named = genericName(row.title) && prev && !genericName(prev) ? { ...row, title: prev } : row;
           if (s?.app === "claude") now.set(row.address, { row: named, repo, band, claude: s.id });
         }
+    const deleted = shared(DELETED);
+    if (deleted && deleted.n !== this.deletedN) {
+      this.deletedN = deleted.n;
+      for (const a of deleted.terminals ?? []) this.deleting.add(a);
+    }
     if (this.seenSessions && terminals().length)
-      for (const [address, x] of this.seenSessions) if (!now.has(address) && !this.deleting.has(address)) this.rememberClosed(x);
+      for (const [address, x] of this.seenSessions) {
+        if (now.has(address)) continue;
+        if (this.deleting.has(address)) this.deleting.delete(address);
+        else this.rememberClosed(x);
+      }
     this.seenSessions = now;
   }
 
@@ -1313,7 +1324,6 @@ export class Board {
   }
 
   deleteProps(row) {
-    if (row.address) this.deleting.add(row.address); // ended on purpose: not remembered as closed
     const full = buildBoard(this.boardArgs(true)),
       land = afterDelete(this.all, row.id);
     // Closing its tab lets Herdr focus a terminal anywhere: for a few seconds the board does not follow that out of

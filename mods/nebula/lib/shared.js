@@ -6,6 +6,7 @@ export const FOCUS_BOARD = "nebula.focusBoard";
 export const LAUNCHED = "nebula.launched";
 export const BOARD_KEYS = "nebula.boardKeys";
 export const ROW_ACTION = "nebula.rowAction";
+export const DELETED = "nebula.deleted"; // { terminals, n } the delete confirm sets just before it ends them: not remembered as closed
 export const PROJECTS = "nebula.projects";
 export const RESUMED = "nebula.resumed";
 export const HIDDEN = "nebula.hidden"; // nebula session ids hidden from the board
