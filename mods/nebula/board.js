@@ -1142,11 +1142,16 @@ export class Board {
   }
 
   // `z`: the agent's CLI exits (its shell stays) and Enter later resumes the conversation. Only
-  // an agent that is done, with a conversation to resume; otherwise a toast says why.
-  sleep(row, cx) {
+  // an agent that is done, with a conversation to resume; otherwise a toast says why. It asks first
+  // (archive-confirm with `sleep`), whose Sleep comes back as the row action "sleep-go".
+  sleep(row, cx, asked = false) {
     const why = sleepVerdict(row);
     if (why) {
       notify({ title: "Cannot sleep this agent", body: why, level: "info", timeout: 4500 });
+      return;
+    }
+    if (!asked) {
+      box(460, 150 + rh(110), { role: "archive-confirm", sleep: row.id, title: row.title });
       return;
     }
     cx.spawn(async (cx) => {
@@ -1448,8 +1453,8 @@ export class Board {
       this.openFolder(openIn(action.slice(7), whereIs(this.model, row.id)?.band.path || row.cwd), cx);
       return;
     }
-    if (action === "sleep") {
-      this.sleep(row, cx);
+    if (action === "sleep" || action === "sleep-go") {
+      this.sleep(row, cx, action === "sleep-go");
       return;
     }
     if (action === "pin") {
