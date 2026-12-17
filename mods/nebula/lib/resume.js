@@ -51,11 +51,16 @@ const quote = (a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\'
  * session label is missing or unreadable.
  */
 export function resumeCommand(sessionLabel, launch) {
+  return resumeArgs(sessionLabel, launch)?.map(quote).join(" ") ?? null;
+}
+
+/** The same command as an argv (a new tab runs it without a shell), or null when the session is unknown. */
+export function resumeArgs(sessionLabel, launch) {
   const s = parseSession(sessionLabel);
   if (!s) return null;
   const same = launch?.harness === s.app;
   const [program, ...rest] = buildArgv({ harness: s.app, model: same ? launch.model : null, effort: same ? launch.effort : null });
-  return [program, ...RESUME[s.app](s.id), ...rest].map(quote).join(" ");
+  return [program, ...RESUME[s.app](s.id), ...rest];
 }
 
 /**

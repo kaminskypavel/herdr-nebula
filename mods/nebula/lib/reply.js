@@ -23,8 +23,14 @@ export const transcriptTail = (bytes = 300000) => ({
 });
 // The same, for its last lines with a markdown link, from the last 20 MB: one screenshot or a long tool result can
 // push a link that is still on screen out of a short tail. dd, because macOS's tail -c takes half a second for that.
-const LINK_LINES = `{ n=$(($(wc -c < "$f") / 1048576 - 20)); dd if="$f" bs=1048576 skip=$((n > 0 ? n : 0)) 2>/dev/null; } | LC_ALL=C grep -F '](' | LC_ALL=C grep -E '"(assistant|agent_message|task_complete)"' | tail -n 300`;
+const LAST_20MB = `{ n=$(($(wc -c < "$f") / 1048576 - 20)); dd if="$f" bs=1048576 skip=$((n > 0 ? n : 0)) 2>/dev/null; }`;
+const LINK_LINES = `${LAST_20MB} | LC_ALL=C grep -F '](' | LC_ALL=C grep -E '"(assistant|agent_message|task_complete)"' | tail -n 300`;
 export const TRANSCRIPT_LINKS = { claude: `${FOUND.claude} ${LINK_LINES}`, codex: `${FOUND.codex} ${LINK_LINES}` };
+// Where the agent works now: its transcript's latest cwd, as its checkout's top folder (the terminal's folder and
+// the launch label can be stale: an agent that went into a worktree itself, or a shell that never printed its new
+// folder). Prints nothing when the folder is gone.
+const CWD = `d=$(${LAST_20MB} | LC_ALL=C grep -oE '"cwd": ?"[^"]*"' | tail -n 1 | sed -E 's/^"cwd": ?"//; s/"$//') && [ -d "$d" ] && { git -C "$d" rev-parse --show-toplevel 2>/dev/null || echo "$d"; }`;
+export const WORKS_IN = { claude: `${FOUND.claude} ${CWD}`, codex: `${FOUND.codex} ${CWD}` };
 export const TRANSCRIPT = transcriptTail();
 
 // The agent's last reply in a transcript tail (JSON lines; the first may be cut), or null.

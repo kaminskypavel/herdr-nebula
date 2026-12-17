@@ -48,7 +48,7 @@ import { mergeSettings } from "./lib/settings.js";
 import { generalFolder, generalStep } from "./lib/general.js";
 import { groupSessions } from "./lib/projects.js";
 import { flatten } from "./lib/order.js";
-import { statusOf, withSeen, sessionsIn } from "./lib/status.js";
+import { statusOf, withSeen, sessionsIn, atPrompt } from "./lib/status.js";
 import { step, findNode, FOLDED, TERMINAL, BOARD } from "./lib/focus.js";
 import { STORE, projectList, reposWith, rootsKey, listCheckouts, jumpTarget } from "./lib/repos.js";
 import { pickerHeight, summarize, currentOpen, closedNeeding } from "./lib/open.js";
@@ -78,7 +78,8 @@ import {
 } from "./lib/shared.js";
 import { waitingRows, AWAY_MS, clearKey } from "./lib/waiting.js";
 import { projectAlerts, trackArrivals, awayItems } from "./lib/alerts.js";
-import { sessionOf, TRANSCRIPT, lastReply, replyLine } from "./lib/reply.js";
+import { sessionOf, TRANSCRIPT, WORKS_IN, lastReply, replyLine } from "./lib/reply.js";
+import { misfiled } from "./lib/move.js";
 import { SESSION, ASLEEP, MOVE } from "./lib/labels.js";
 import {
   shq,
@@ -199,10 +200,12 @@ export class Rail {
     // Sleeping idle agents lives here because the rail is always mounted (the board may be folded).
     // Never during render: one timer keeps the idle clocks, a slower one sweeps.
     this.idle = new Map();
+    this.refiled = new Set(); // terminals refileSessions has checked
     this.since = {};
     cx.timer.every(TRACK_MS, (cx) => {
       this.trackIdle();
       this.moveSessions(cx);
+      this.refileSessions(cx);
     });
     cx.timer.every(SWEEP_MS, (cx) => this.sweepSleep(cx));
     this.refresh(cx);
@@ -219,11 +222,35 @@ export class Rail {
     }
   }
 
-  // What the idle clock needs: every session row, and the terminals the user can see now
-  // (the focused tab's, the focused one, the board's pin, Herdr's own pins).
-  sleepView() {
-    const model = buildBoard({ terminals: terminals(), agents: agents(), panes: panes(), spaces: spaces(), repos: this.repos() });
-    const rows = model.repos.flatMap((r) => r.rows);
+  // A session working in one checkout but filed in another's space (moved before a move opened its own tab, or
+  // started elsewhere) is refiled once it is done and out of view, so Herdr's phone app lists it under its worktree.
+  // A sleeping one moves too, still asleep, while its pane holds only the shell (nothing you started there runs).
+  // Where it works is its transcript's latest folder (lib/reply.js WORKS_IN). ponytail: each terminal is checked
+  // once per rail start, so one that changes folder later waits for the next start; recheck per turn if it matters.
+  refileSessions(cx) {
+    const folderOf = new Map(
+        spaces()
+          .filter((s) => !s.machine)
+          .flatMap((s) => (s.tabs ?? []).map((tab) => [tab.id, s.folder])),
+      ),
+      tabOf = new Map(panes().map((p) => [p.terminal, p.tab])),
+      view = this.inView();
+    for (const t of terminals()) {
+      const folder = folderOf.get(tabOf.get(t.address)),
+        s = sessionOf(t.labels?.[SESSION]);
+      const idle = ["unseen", "seen"].includes(statusOf(t)) || (t.labels?.[ASLEEP] && atPrompt(t));
+      if (!folder || !s || !idle || this.refiled.has(t.address) || t.labels?.[MOVE] || view.has(t.address)) continue;
+      this.refiled.add(t.address);
+      cx.spawn(async (cx) => {
+        const r = await exec("/bin/sh", ["-c", WORKS_IN[s.app], "sh", s.id], { timeout: 5000 }).catch(() => null);
+        const to = r?.code === 0 ? r.stdout.trim() : "";
+        if (misfiled(folder, to) && !this.inView().has(t.address)) await relocate(t.address, cx, to);
+      });
+    }
+  }
+
+  // The terminals the user can see now: the focused tab's, the focused one, the board's pin, Herdr's own pins.
+  inView() {
     const f = focused(),
       inView = new Set([
         f?.terminal,
@@ -235,7 +262,13 @@ export class Rail {
           .map((a) => a.address),
       ]);
     for (const p of panes()) if (f && p.tab === f.tab && p.terminal) inView.add(p.terminal);
-    return { rows, inView };
+    return inView;
+  }
+
+  // What the idle clock needs: every session row, and the terminals the user can see now.
+  sleepView() {
+    const model = buildBoard({ terminals: terminals(), agents: agents(), panes: panes(), spaces: spaces(), repos: this.repos() });
+    return { rows: model.repos.flatMap((r) => r.rows), inView: this.inView() };
   }
 
   trackIdle() {
