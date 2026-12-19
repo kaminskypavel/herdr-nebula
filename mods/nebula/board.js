@@ -55,6 +55,7 @@ import {
 import { putToSleep, hasExited, paintAsleep } from "./sleeper.js";
 import { canResume, resumeCommand } from "./lib/resume.js";
 import { sleepVerdict } from "./lib/sleep.js";
+import { nextView } from "./lib/subagents.js";
 import { ASLEEP, SESSION, AUTOTITLE, CLAUDETITLE, LAUNCHNAME, claudeTitleFile, renamedTitle } from "./lib/labels.js";
 import { railOrder } from "./lib/rail.js";
 import { STORE, projectList, reposWith, rootsKey, listCheckouts, commonDirOf, tilde } from "./lib/repos.js";
@@ -292,6 +293,7 @@ export class Board {
     this.deleting = new Set(); // addresses the delete confirm ended on purpose (DELETED): not remembered as closed
     this.sleepingNow = new Set(); // archived agents being put to sleep (sleepArchived)
     this.archSleptAt = 0;
+    this.subsView = {}; // { [terminal]: "folded" | "all" }: how a session's sub-agents show (lib/subagents.js subLines)
     this.archivedCounts = {}; // { [project root]: archived sessions } for the Archived bar
     this.nebulaBusy = false;
     this.nebulaAt = 0;
@@ -1261,6 +1263,12 @@ export class Board {
     let item = this.byKey.get(key);
     if (!item) return;
     this.handle.focus();
+    if (item.type === "sub" && item.part !== "row") {
+      this.subsView = { ...this.subsView, [item.parent]: nextView(item) };
+      this.sync();
+      cx.notify();
+      return;
+    }
     const now = Date.now(),
       dbl = this.last.key === key && now - this.last.at < DOUBLE_CLICK_MS;
     this.last = { key, at: now };
@@ -1761,6 +1769,7 @@ export class Board {
       resumed: shared(RESUMED) ?? {},
       ports: this.ports,
       replies: shared(REPLIES) ?? {},
+      subsView: this.subsView,
     };
   }
 

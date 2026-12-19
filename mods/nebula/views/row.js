@@ -330,21 +330,65 @@ export function vacantLine(item, t, { selected, indent = 14, click = null }) {
     .child(div().min_w(0).truncate().child(vacantHint(item.band)));
 }
 
-export function subLine(sub, t, { indent = 30 }) {
+// A line under a session for the sub-agents it runs (lib/subagents.js subLines): their header ("8 agents", folds on a
+// click), one of them, or "+N more". A thin rail from the header's arrow ties the rows to it and turns in at the last;
+// a dot shows only on one that needs you. The ages line up with the session rows' (their indent is 16 less).
+const SUB_ARROW = 10;
+export function subLine(item, t, { indent = 30 }) {
+  const { part, sub, last } = item,
+    height = rh(HEIGHT.sub),
+    head = part === "head",
+    needs = head ? item.folded && item.needs : sub?.status === "needs",
+    ageText = head ? item.age : sub?.age;
+  const rail = div()
+    .absolute()
+    .left(indent + SUB_ARROW / 2 - 1)
+    .top(0)
+    .h(last ? Math.round(height / 2) : height)
+    .w(last ? 7 : 1)
+    .border_l(1)
+    .when(Boolean(last), (el) => el.border_b(1).rounded_bl(3))
+    .border_color(t.border);
+  const text = div()
+    .min_w(0)
+    .truncate()
+    .text_color(head || (sub && sub.status !== "seen") ? t.muted : t.dim)
+    .child(head || !sub ? item.text : sub.text);
   return h_flex()
     .relative()
-    .h(rh(HEIGHT.sub))
+    .h(height)
     .flex_none()
     .items_center()
-    .gap(6)
-    .pl(indent + sub.lines.length * 10)
+    .pl(indent)
     .pr(10)
+    .rounded(6)
     .text_size(fs(12))
-    .tooltip(sub.badge ? `${sub.text}\nModel: ${sub.badge}` : sub.text)
-    .child(ball(sub.status, t, 6))
-    .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(sub.text))
-    .when(Boolean(sub.badge), (el) => el.child(badge(sub.badge, t)))
-    .when(Boolean(sub.age), (el) => el.child(age(sub.age, t.muted).text_size(fs(11))));
+    .when(part !== "row", (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)))
+    .when(Boolean(sub), (el) => el.tooltip(sub.tip))
+    .when(!head, (el) => el.child(rail))
+    .child(
+      h_flex()
+        .w_full()
+        .min_w(0)
+        .max_w(rh(CONTENT_W) - 16)
+        .items_center()
+        .gap(6)
+        .child(
+          div()
+            .w(SUB_ARROW)
+            .flex_none()
+            .text_size(fs(11))
+            .text_color(t.dim)
+            .when(head, (el) => el.child(item.folded ? "\u25b8" : "\u25be")),
+        )
+        // A terminal's own sub-agents sit one step in from it.
+        .pl(Math.max(0, (sub?.lines.length ?? 0) - 1) * 10)
+        .when(needs, (el) => el.child(ball("needs", t, 6)))
+        .child(text)
+        .when(Boolean(sub?.badge), (el) => el.child(badge(sub.badge, t)))
+        .child(div().flex_1())
+        .when(Boolean(ageText), (el) => el.child(age(ageText, t.muted).text_size(fs(11)))),
+    );
 }
 
 // A worktree's header, in the same shape as the Archived line under it (shelfLine): a chevron, its branch name, a
@@ -502,7 +546,7 @@ export function drawItem(item, t, { cursor, deep = false, click = null, menu = n
         click,
       });
     case "sub":
-      return subLine(item.sub, t, { indent: deep ? 48 : 30 });
+      return subLine(item, t, { indent: deep ? 48 : 30 });
     case "shelf":
       return shelfLine(item, t, click, deep ? 24 : 10); // its arrow under the worktree headers' arrows
     default:

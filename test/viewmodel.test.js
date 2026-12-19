@@ -368,10 +368,20 @@ test("a session with two running sub-agents shows both nested under it with thei
   const items = treeItems(buildBoard(f), new Set());
   const at = items.findIndex((i) => i.key === "t3");
   assert.deepEqual(
-    items.slice(at + 1, at + 3).map((i) => i.type),
-    ["sub", "sub"],
+    items.slice(at + 1, at + 4).map((i) => [i.type, i.part, i.parent]),
+    [
+      ["sub", "head", "t3"],
+      ["sub", "row", "t3"],
+      ["sub", "row", "t3"],
+    ],
   );
-  assert.ok(!stopsOf(items).some((k) => k.startsWith("sub:")));
+  assert.equal(new Set(items.map((i) => i.key)).size, items.length);
+  assert.ok(!stopsOf(items).some((k) => k.startsWith("sub")));
+  const folded = treeItems(buildBoard({ ...f, subsView: { t3: "folded" } }), new Set());
+  assert.deepEqual(
+    folded.filter((i) => i.parent === "t3").map((i) => i.part),
+    ["head"],
+  );
 });
 
 test("a terminal sub-agent nests under its parent with its own name", () => {

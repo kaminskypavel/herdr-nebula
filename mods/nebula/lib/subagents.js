@@ -77,3 +77,39 @@ export const sameApp = (parentApp, app) => {
 };
 
 export const subRow = (h) => ({ text: h.desc || h.type || "sub-agent", badge: h.model });
+
+// The lines under a session's row for its sub-agents. One: its row alone. More: a header with what they share (how
+// many, the model, the longest age), then the first SUBS_SHOWN rows and a "+N more" line. A row says only what differs
+// from the header, and one that needs you is never left behind "+N more". `view` is what the user clicked: "folded"
+// (the header alone), "all" (every row) or "". `last` marks the line the rail ends on.
+export const SUBS_SHOWN = 3;
+const tipOf = (s) => [s.text, [s.type !== s.text && s.type, s.badge, s.age].filter(Boolean).join(" \u00b7 ")].filter(Boolean).join("\n");
+
+export function subLines(subs, view = "") {
+  if (!subs.length) return [];
+  const rows = subs.map((s) => ({ part: "row", sub: { ...s, tip: tipOf(s) } }));
+  if (rows.length === 1) return [{ ...rows[0], last: true }];
+  const model = subs.every((s) => s.badge === subs[0].badge) ? subs[0].badge : "",
+    age = subs.find((s) => s.age)?.age ?? "", // oldest first
+    folded = view === "folded";
+  const head = {
+    part: "head",
+    text: [`${subs.length} agents`, model].filter(Boolean).join(" \u00b7 "),
+    age,
+    folded,
+    needs: subs.some((s) => s.status === "needs"),
+  };
+  if (folded) return [head];
+  // "+1 more" would take the line its row does.
+  const shown = view === "all" || rows.length <= SUBS_SHOWN + 1 ? rows : rows.filter((r, i) => i < SUBS_SHOWN || r.sub.status === "needs");
+  const more = rows.length - shown.length;
+  const out = [
+    head,
+    ...shown.map((r) => ({ ...r, sub: { ...r.sub, badge: model ? "" : r.sub.badge, age: r.sub.age === age ? "" : r.sub.age } })),
+    ...(more ? [{ part: "more", text: `+${more} more` }] : []),
+  ];
+  return out.map((l, i) => (i === out.length - 1 ? { ...l, last: true } : l));
+}
+
+// What a click on a header or a "+N more" line leaves shown (subLines' `view`).
+export const nextView = (line) => (line.part === "more" ? "all" : line.folded ? "" : "folded");

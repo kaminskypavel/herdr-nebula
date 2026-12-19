@@ -1,7 +1,7 @@
 import { groupSessions, bestBand, norm, baseName } from "./projects.js";
 import { statusOf, tally, withSeen, isShell, COLOR, STATUS_ORDER } from "./status.js";
 import { readLabels, workDir } from "./labels.js";
-import { duration, hookSubs, sameApp, byParent, tree as subTree, kidStatus, subRow } from "./subagents.js";
+import { duration, hookSubs, sameApp, byParent, tree as subTree, kidStatus, subRow, subLines } from "./subagents.js";
 import { nextAttention } from "./order.js";
 import { visibleSessions, nebulaRow } from "./nebula-sessions.js";
 import { byName, onlyArchived, rowGroup } from "./arrange.js";
@@ -49,6 +49,7 @@ function subsOf(t, { kids, listed, now }) {
     .map((h) => ({
       key: `${t.address}:${h.app}:${h.id}`,
       ...subRow(h),
+      type: h.type,
       status: "working",
       age: h.at > 0 ? duration(Math.max(0, now - h.at)) : "",
       lines: [],
@@ -105,6 +106,7 @@ function sessionRow(t, where, ctx) {
     turn: Number.isInteger(t.turn) ? t.turn : null, // the core's turn count, the same in every window (lib/waiting.js clearKey)
     age: tab?.settled ? "archived" : isShell(t) ? "" : exited ? resumeHint(resume) || "exited" : since ? duration(Math.max(0, ctx.now - since)) : "",
     subs: subsOf(t, ctx),
+    subsView: ctx.subsView[t.address] ?? "", // which of them show (lib/subagents.js subLines)
     ports: ctx.ports?.[t.address] ?? [],
   };
   row.said = saidBy(ctx.replies, row); // what the agent last said, once read (shared "nebula.replies"; lib/reply.js)
@@ -153,6 +155,7 @@ export function buildBoard({
   changeAt = {},
   ports = {},
   replies = {},
+  subsView = {},
 }) {
   terminals = withSeen(terminals, agents);
   const where = tabLookup(agents, panes, spaces);
@@ -160,7 +163,7 @@ export function buildBoard({
     terminals.filter((t) => showArchived || !where.get(t.address)?.tab?.settled),
     repos,
   );
-  const ctx = { kids: byParent(terminals), listed: new Map(agents.map((a) => [a.address, a.status])), now, changeAt, ports, replies };
+  const ctx = { kids: byParent(terminals), listed: new Map(agents.map((a) => [a.address, a.status])), now, changeAt, ports, replies, subsView };
   const rowOf = (t) => sessionRow(t, where.get(t.address), ctx);
   const mine = new Map(),
     strays = [];
@@ -238,7 +241,15 @@ export function foldBands(folded, repos, fold) {
 // board may remove the checkout (never the repo's own, never the default branch).
 export const vacantHint = (band) => `nothing running · ⌘K new session${band.deletable ? " · d delete worktree" : ""}`;
 
-const rowItems = (row) => [{ key: row.id, type: "session", row }, ...row.subs.map((sub) => ({ key: `sub:${sub.key}`, type: "sub", sub, parent: row.id }))];
+const rowItems = (row) => [
+  { key: row.id, type: "session", row },
+  ...subLines(row.subs, row.subsView).map((line) => ({
+    ...line,
+    key: line.sub ? `sub:${line.sub.key}` : `subs-${line.part}:${row.id}`,
+    type: "sub",
+    parent: row.id,
+  })),
+];
 
 function bandItems(repo, folded) {
   return repo.bands

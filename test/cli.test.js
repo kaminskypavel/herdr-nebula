@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -324,6 +325,36 @@ test("subagent start without a meta file still labels the type", () => {
   assert.equal(w.run(["hook", "subagent", "claude", "start"], subEvent()).status, 0);
   const v = JSON.parse(w.state().labels[subKey]);
   assert.deepEqual([v.type, v.desc, v.model], ["Explore", "", ""]);
+});
+
+// The label once `ready` holds, read while another process may be writing the state file; null after 8 s.
+async function labelWhen(w, ready) {
+  for (const until = Date.now() + 8000; Date.now() < until; await sleep(50)) {
+    try {
+      const v = JSON.parse(w.state().labels[subKey]);
+      if (ready(v)) return v;
+    } catch {}
+  }
+  return null;
+}
+
+test("a meta file written after the subagent start hook returns still names the label", async () => {
+  const w = world();
+  const { transcript_path, session_id } = claudeSession(w, "");
+  assert.equal(w.run(["hook", "subagent", "claude", "start"], subEvent({ transcript_path, session_id })).status, 0);
+  const first = JSON.parse(w.state().labels[subKey]);
+  assert.deepEqual([first.type, first.desc], ["Explore", ""]);
+  subMeta(w, { agentType: "Explore", description: "Research Nordic countries", model: "sonnet" });
+  const v = await labelWhen(w, (l) => l.desc);
+  assert.deepEqual(v, { type: "Explore", desc: "Research Nordic countries", model: "sonnet", at: first.at });
+});
+
+test("a subagent that stopped before its meta file was read gets no label back", () => {
+  const w = world();
+  subMeta(w, { agentType: "Explore", description: "Research Nordic countries", model: "sonnet" });
+  const file = path.join(w.dir, "proj", "sess", "subagents", "agent-a1.meta.json");
+  assert.equal(w.run(["hook", "subagent", "claude", "describe", subKey, file]).status, 0);
+  assert.equal(subKey in w.state().labels, false);
 });
 
 test("subagent stop removes the label and leaves the others", () => {

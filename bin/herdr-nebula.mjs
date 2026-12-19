@@ -15,6 +15,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { ASLEEP, AUTOTITLE, CLAUDETITLE, LAUNCHNAME, MOVE, PROMPT, SESSION, tabFromWhere } from "../mods/nebula/lib/labels.js";
 import { branchOk, worktreePlan } from "../mods/nebula/lib/move.js";
@@ -206,16 +207,49 @@ function hookPrompt(app, given = null) {
 // beside the transcript: <dir of transcript_path>/<session_id>/subagents/agent-<id>.meta.json
 // with { agentType, description, model? }. Start labels the terminal (see lib/subagents.js
 // for the label format); stop removes the label.
+// Claude Code writes that file only after this hook returns (35 ms after it read, measured 2026-12-19), so waiting
+// here cannot work: start labels the type at once and leaves a detached `describe` behind to add the rest.
 const MODEL_FAMILY = /opus|sonnet|haiku/i;
+const META_WAIT_MS = 3000;
 
-function subagentMeta(input, id) {
-  if (!input.transcript_path || !input.session_id) return {};
-  const file = path.join(path.dirname(input.transcript_path), input.session_id, "subagents", `agent-${id.replace(/^agent-/, "")}.meta.json`);
+function metaFile(input, id) {
+  if (!input.transcript_path || !input.session_id) return "";
+  return path.join(path.dirname(input.transcript_path), input.session_id, "subagents", `agent-${id.replace(/^agent-/, "")}.meta.json`);
+}
+
+function readMeta(file) {
   try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
+    return JSON.parse(fs.readFileSync(file, "utf8")) ?? {};
   } catch {
     return {};
   }
+}
+
+function described(meta) {
+  const model = clean(meta.model ?? "");
+  return {
+    desc: Array.from(clean(meta.description ?? ""))
+      .slice(0, 120)
+      .join(""),
+    model: MODEL_FAMILY.exec(model)?.[0].toLowerCase() ?? model.slice(0, 40),
+  };
+}
+
+// Adds the description and model to a running sub-agent's label once its meta file is there. A label already gone
+// (the sub-agent stopped) stays gone.
+async function describeSubagent(key, file) {
+  const term = process.env.HC_TERMINAL_ID;
+  if (!term || !key?.startsWith(SUB_PREFIX) || !file) return;
+  const until = Date.now() + META_WAIT_MS;
+  let meta = readMeta(file);
+  while (!meta.description && Date.now() < until) {
+    await sleep(50);
+    meta = readMeta(file);
+  }
+  if (!meta.description) return;
+  deadline = Date.now() + BUDGET_MS;
+  const label = hcLabels(term)[key];
+  if (label) setLabel(term, key, JSON.stringify({ ...JSON.parse(label), ...described(meta) }));
 }
 
 function hookSubagent(phase) {
@@ -232,17 +266,11 @@ function hookSubagent(phase) {
     setLabel(term, key, "");
     return;
   }
-  const meta = subagentMeta(input, id);
-  const model = clean(meta.model ?? "");
-  const value = {
-    type: clean(input.agent_type ?? meta.agentType ?? "").slice(0, 60),
-    desc: Array.from(clean(meta.description ?? ""))
-      .slice(0, 120)
-      .join(""),
-    model: MODEL_FAMILY.exec(model)?.[0].toLowerCase() ?? model.slice(0, 40),
-    at: Date.now(),
-  };
-  setLabel(term, key, JSON.stringify(value));
+  const file = metaFile(input, id),
+    meta = readMeta(file);
+  setLabel(term, key, JSON.stringify({ type: clean(input.agent_type ?? meta.agentType ?? "").slice(0, 60), ...described(meta), at: Date.now() }));
+  if (file && !meta.description)
+    spawn(process.execPath, [fileURLToPath(import.meta.url), "hook", "subagent", "claude", "describe", key, file], { detached: true, stdio: "ignore" }).unref();
 }
 
 function title(words) {
@@ -565,6 +593,10 @@ try {
   } else if (cmd === "hook" && rest[0] === "subagent" && rest[1] === "claude" && (rest[2] === "start" || rest[2] === "stop")) {
     try {
       hookSubagent(rest[2]);
+    } catch {}
+  } else if (cmd === "hook" && rest[0] === "subagent" && rest[1] === "claude" && rest[2] === "describe") {
+    try {
+      await describeSubagent(rest[3], rest[4]);
     } catch {}
   } else if (cmd === "title") title(rest);
   else if (cmd === "recap") printRecap(rest[0]);
