@@ -715,7 +715,7 @@ test("a filter ignores folded bands when the view passes no folds (views do this
   assert.ok(band.rows.every((row) => items.some((i) => i.key === row.id)));
 });
 
-// Archived rows: after the live rows, before nebula's, each group in status order; a shelf line above the first.
+// Archived rows: after the live rows, before nebula's, each group in status order; drawn in one section at the project's end.
 function archivedFleet(extra = {}) {
   const f = fleet();
   const tabs = f.spaces[0].tabs;
@@ -741,24 +741,63 @@ test("archived rows sort after live rows in their band, keep status order, and r
   );
 });
 
-test("a shelf line sits above the first archived row of a band, and only there", () => {
-  const m = buildBoard(archivedFleet());
-  const items = listItems(alphaOnly(m));
-  const shelves = items.filter((i) => i.type === "shelf");
-  assert.ok(shelves.length >= 1);
-  for (const sh of shelves) {
-    const at = items.indexOf(sh);
-    assert.equal(items[at + 1].type, "session");
-    assert.equal(items[at + 1].row.archived, true);
-    assert.ok(!items[at - 1]?.row?.archived);
-  }
-  assert.equal(shelves.length, new Set(shelves.map((s) => s.key)).size);
-  const none = listItems(alphaOnly(buildBoard(fleet())));
-  assert.ok(!none.some((i) => i.type === "shelf"));
-  assert.ok(!stopsOf(items).includes(shelves[0].key));
+test("archived sessions sit in one section at the project's end, each naming its worktree", () => {
+  const m = alphaOnly(buildBoard(archivedFleet()));
+  const items = listItems(m),
+    at = items.findIndex((i) => i.type === "shelf"),
+    archived = m.repos[0].rows.filter((r) => r.archived);
+  assert.equal(items.filter((i) => i.type === "shelf").length, 1);
+  assert.deepEqual([items[at].text, items[at].open], [`Archived \u00b7 ${archived.length}`, true]);
+  const after = items.slice(at + 1).filter((i) => i.type === "session"),
+    before = items.slice(0, at).filter((i) => i.type === "session");
+  assert.deepEqual(
+    after.map((i) => i.row.id),
+    archived.map((r) => r.id),
+  );
+  assert.ok(before.length && before.every((i) => !i.row.archived));
+  const home = m.repos[0].bands.find((b) => b.rows.some((r) => r.id === after[0].row.id));
+  assert.equal(after[0].row.age, home.label);
+  assert.ok(!stopsOf(items).includes(items[at].key));
+  assert.ok(!listItems(alphaOnly(buildBoard(fleet()))).some((i) => i.type === "shelf"));
 });
 
-test("nebula rows stay after the archived rows, and a folded band hides its shelf", () => {
+test("the Archived section stays with every worktree folded, open or not", () => {
+  const all = (m) => new Set(m.repos[0].bands.map((b) => b.path));
+  const open = alphaOnly(buildBoard(archivedFleet()));
+  const items = listItems(open, { bands: all(open) });
+  assert.deepEqual(
+    items.filter((i) => i.type !== "band" && i.type !== "sub").map((i) => i.type),
+    ["shelf", "session"],
+  );
+  const hidden = alphaOnly(buildBoard(archivedFleet({ showArchived: false })));
+  hidden.repos[0].archivedHidden = 3; // the board sets it
+  const last = listItems(hidden, { bands: all(hidden) }).at(-1);
+  assert.deepEqual([last.type, last.text, last.open], ["shelf", "Archived \u00b7 3", false]);
+});
+
+test("a worktree left with only archived sessions: no header when empty ones are hidden or the filter took its live rows", () => {
+  const f = archivedFleet(),
+    only = { ...f, terminals: f.terminals.filter((t) => t.address === "t1") };
+  const types = (m) => listItems(m).map((i) => i.type);
+  assert.deepEqual(
+    types(alphaOnly(buildBoard(only))).filter((x) => x !== "sub"),
+    ["empty", "shelf", "session"],
+  );
+  assert.ok(types(alphaOnly(buildBoard({ ...only, showEmpty: true }))).includes("vacant"));
+  // t1 is archived beside live rows; a filter only its title matches must not call the worktree empty.
+  const tabs = f.spaces[0].tabs;
+  Object.assign(
+    tabs.find((x) => x.id === "tab1"),
+    { name: "zebra", named: true },
+  );
+  const found = arrange(buildBoard({ ...f, showEmpty: true }), { filter: "zebra" });
+  assert.deepEqual(
+    types(found).filter((x) => x !== "sub"),
+    ["empty", "shelf", "session"],
+  );
+});
+
+test("nebula rows sort after the archived rows in the model", () => {
   const f = archivedFleet();
   const m0 = buildBoard(f);
   const band0 = m0.repos.find((r) => r.name === "alpha").bands.find((b) => b.rows.some((r) => r.archived));
@@ -767,8 +806,6 @@ test("nebula rows stay after the archived rows, and a folded band hides its shel
   const band = m.repos.find((r) => r.name === "alpha").bands.find((b) => b.path === band0.path);
   assert.equal(band.rows.at(-1).kind, "nebula");
   assert.ok(band.rows.at(-2).archived);
-  const items = listItems(alphaOnly(m), { bands: new Set([band.path]) });
-  assert.ok(!items.some((i) => i.key === `archived:${band.path}`));
 });
 
 test("Name sort keeps alphabetical order inside each group: live, archived, nebula", () => {

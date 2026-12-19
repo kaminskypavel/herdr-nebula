@@ -919,13 +919,18 @@ export class Board {
     } else if (k === "enter") this.leaveFilter(cx, true);
   }
 
-  // Collapse all / Expand all, on what is shown (lib/tabs.js): All folds the project headers, a project tab its worktree bands.
+  // Collapse all / Expand all, on what is shown (lib/tabs.js): All folds the project headers, a project tab its worktree
+  // bands. Collapsing folds the Archived section too.
   foldAll(fold) {
     const r = foldAllState({ folded: this.folded, bands: this.bandsFolded }, this.scoped.repos, fold, this.tab);
     this.folded = r.folded;
     this.bandsFolded = r.bands;
     this.persistFolds();
     this.persistBands();
+    if (fold && this.showArchived) {
+      this.showArchived = false;
+      this.sync();
+    }
   }
 
   persistFolds() {

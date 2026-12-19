@@ -19,7 +19,7 @@ const PORTS_SHOWN = 3;
 // Row heights, for the virtual lists, which place rows by stated sizes.
 // `sessionTall` is a session row with the prompt line under its title.
 // asleep: a stopped or asleep session, one small line (the 2026-11-22 rows pick); sessionTall: a live one with its prompt.
-export const HEIGHT = { repo: 28, band: 32, session: 26, sessionTall: 38, asleep: 22, vacant: 26, sub: 22, shelf: 24, empty: 40 };
+export const HEIGHT = { repo: 28, band: 32, session: 26, sessionTall: 38, asleep: 22, vacant: 26, sub: 22, shelf: 32, empty: 40 };
 
 // The stated height of an item in a virtual list; opts: { promptLine } (the setting).
 // One small line: a stopped or asleep agent, or a plain terminal.
@@ -445,14 +445,14 @@ export function repoLine(repo, t, { folded, selected, click = null }) {
     .child(chips(repo, t));
 }
 
-// An "Archived" line: open (above a band's archived rows, ▾) or folded ("Archived · N" for a project's hidden ones,
-// ▸). Both are clickable (the board shows or hides the archived sessions); lists without per-row handlers send the
-// click through on_item_click with the item's key.
+// The "Archived · N" header at a project's end: a worktree header (bandLine) greyed out, folded (▸) or open (▾) above
+// the archived rows. A click shows or hides them; lists without per-row handlers send it through on_item_click with
+// the item's key.
 export const shelfLine = (item, t, click = null, indent = 10) =>
   h_flex()
     .h(rh(HEIGHT.shelf))
     .flex_none()
-    .pt(6)
+    .pt(4)
     .items_center()
     .gap(8)
     .pl(indent)
@@ -473,7 +473,7 @@ export const shelfLine = (item, t, click = null, indent = 10) =>
         .text_color(t.dim)
         .child(item.open ? "\u25be" : "\u25b8"),
     )
-    .child(div().flex_none().child(item.text))
+    .child(div().flex_none().text_size(fs(12)).font_medium().child(item.text))
     .child(div().flex_1().h(1).bg(t.border));
 
 export const emptyLine = (text, t) => h_flex().h(rh(HEIGHT.empty)).flex_none().items_center().px(14).text_size(fs(12)).text_color(t.muted).child(text);

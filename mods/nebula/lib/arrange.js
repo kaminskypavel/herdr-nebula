@@ -31,6 +31,8 @@ const urgency = (rows) => {
   return i < 0 ? STATUS_ORDER.length : i;
 };
 
+export const onlyArchived = (rows) => rows.length > 0 && rows.every((r) => r.archived);
+
 // 0 for a band holding a live session that needs you, else 1: Array.prototype.sort is stable, so equal bands keep their order.
 const needsFirst = (band) => (band.rows.some((r) => r.status === "needs" && !r.archived && r.kind !== "nebula") ? 0 : 1);
 
@@ -55,7 +57,12 @@ export function arrange(model, { filter = "", sort = "status", order = [] } = {}
     for (const b of repo.bands) {
       const all = whole || has(b.label) || has(b.branch);
       const rows = all ? b.rows : b.rows.filter((r) => has(r.title));
-      if (rows.length || !q || all) bands.push({ ...b, rows: within ? [...rows].sort((a, b) => rowGroup(a) - rowGroup(b) || within(a, b)) : rows });
+      if (rows.length || !q || all)
+        bands.push({
+          ...b,
+          rows: within ? [...rows].sort((a, b) => rowGroup(a) - rowGroup(b) || within(a, b)) : rows,
+          onlyArchived: b.onlyArchived || (!all && onlyArchived(rows)), // its live rows are filtered out, not missing
+        });
     }
     if (q && !whole && !bands.length) continue;
     if (sort === "name") bands = [...bands].sort(byName((b) => b.label));

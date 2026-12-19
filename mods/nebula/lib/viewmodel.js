@@ -4,7 +4,7 @@ import { readLabels, workDir } from "./labels.js";
 import { duration, hookSubs, sameApp, byParent, tree as subTree, kidStatus, subRow } from "./subagents.js";
 import { nextAttention } from "./order.js";
 import { visibleSessions, nebulaRow } from "./nebula-sessions.js";
-import { byName, rowGroup } from "./arrange.js";
+import { byName, onlyArchived, rowGroup } from "./arrange.js";
 import { freshState } from "./attention.js";
 import { isLinked } from "./actions.js";
 import { parseSession, resumeHint } from "./resume.js";
@@ -173,7 +173,8 @@ export function buildBoard({
     const bands = r.bands
       .filter((b) => showEmpty || b.sessions.length || mine.has(b))
       .map((b) => {
-        const git = gitOf(wt, b.path);
+        const git = gitOf(wt, b.path),
+          rows = byGroup([...b.sessions.map(rowOf), ...(mine.get(b) ?? [])]);
         return {
           path: b.path,
           branch: b.branch ?? git.branch ?? null,
@@ -182,7 +183,8 @@ export function buildBoard({
           added: git.added,
           deleted: git.deleted,
           deletable: canDelete(r.root, b.branch ?? git.branch ?? null, b.path, git),
-          rows: byGroup([...b.sessions.map(rowOf), ...(mine.get(b) ?? [])]),
+          rows,
+          onlyArchived: !showEmpty && onlyArchived(rows), // no header for it: its rows are in the Archived section
         };
       });
     const rows = bands.flatMap((b) => b.rows);
@@ -212,8 +214,8 @@ export const bandStats = (b) =>
 export const bandParts = (b) => bandStats(b).map((p) => p.text);
 
 // Items are what a view draws, one per line: { key, type, ... }. Types: repo, band,
-// session (with its row), sub (nested under the session before it), divider, shelf (the thin
-// "Archived" line above a band's archived rows), vacant (the line under a band with no session,
+// session (with its row), sub (nested under the session before it), divider, shelf (the greyed
+// "Archived" header at a project's end), vacant (the line under a band with no session,
 // which `p` and `d` act on), empty. Only repo, session and vacant can hold the cursor, and their
 // keys are the cursor's ids: a session's address, `repo:<root>` or `vacant:<path>`.
 const repoKey = (repo) => `repo:${repo.root}`;
@@ -221,7 +223,8 @@ const repoKey = (repo) => `repo:${repo.root}`;
 // A band folds by its path (`folded` is a Set of paths); the header stays and stands for
 // the hidden sessions with their status counts. A band with no label (Other) has no header
 // and cannot fold.
-export const bandSummary = (b) => summaryParts({ counts: tally(b.rows.map((r) => r.status)) });
+const liveRows = (b) => b.rows.filter((r) => !r.archived);
+export const bandSummary = (b) => summaryParts({ counts: tally(liveRows(b).map((r) => r.status)) });
 export const bandPaths = (repo) => (repo?.bands ?? []).filter((b) => b.label).map((b) => b.path);
 
 // Folds (true) or unfolds (false) every band of `repos` in a copy of the folded set.
@@ -235,28 +238,35 @@ export function foldBands(folded, repos, fold) {
 // board may remove the checkout (never the repo's own, never the default branch).
 export const vacantHint = (band) => `nothing running · ⌘K new session${band.deletable ? " · d delete worktree" : ""}`;
 
+const rowItems = (row) => [{ key: row.id, type: "session", row }, ...row.subs.map((sub) => ({ key: `sub:${sub.key}`, type: "sub", sub, parent: row.id }))];
+
 function bandItems(repo, folded) {
-  return repo.bands.flatMap((b) => [
-    ...(b.label ? [{ key: `band:${b.path}`, type: "band", band: b, folded: folded.has(b.path) }] : []),
-    ...(b.label && !b.rows.length && !folded.has(b.path) ? [{ key: `vacant:${b.path}`, type: "vacant", band: b, root: repo.root }] : []),
-    ...(b.label && folded.has(b.path) ? [] : b.rows).flatMap((row, i, rows) => [
-      ...(row.archived && !rows[i - 1]?.archived ? [{ key: `archived:${b.path}`, type: "shelf", text: "Archived", open: true }] : []),
-      { key: row.id, type: "session", row },
-      ...row.subs.map((sub) => ({ key: `sub:${sub.key}`, type: "sub", sub, parent: row.id })),
-    ]),
-  ]);
+  return repo.bands
+    .filter((b) => !b.onlyArchived)
+    .flatMap((b) => {
+      const rows = liveRows(b);
+      return [
+        ...(b.label ? [{ key: `band:${b.path}`, type: "band", band: b, folded: folded.has(b.path) }] : []),
+        ...(b.label && !rows.length && !folded.has(b.path) ? [{ key: `vacant:${b.path}`, type: "vacant", band: b, root: repo.root }] : []),
+        ...(b.label && folded.has(b.path) ? [] : rows).flatMap(rowItems),
+      ];
+    });
 }
 
-// The folded line that stands for a project's hidden archived sessions (repo.archivedHidden, set by the board): a
-// click shows them (each band then gets an open "Archived" line above its archived rows).
-const archivedFold = (repo) =>
-  repo.archivedHidden > 0 ? [{ key: `archived:${repo.root}`, type: "shelf", text: `Archived \u00b7 ${repo.archivedHidden}`, open: false }] : [];
+// A project's archived sessions, one section after its worktrees whatever is folded: the header with their count, and
+// when the board shows them (a click on it, or A) their rows, each naming its worktree where the age would say
+// "archived". Hidden ones are not in the model: the board sets repo.archivedHidden, their count.
+function archivedItems(repo) {
+  const rows = repo.bands.flatMap((b) => b.rows.filter((r) => r.archived).map((r) => ({ ...r, age: b.label || r.age }))),
+    n = rows.length || repo.archivedHidden || 0;
+  return n ? [{ key: `archived:${repo.root}`, type: "shelf", text: `Archived \u00b7 ${n}`, open: rows.length > 0 }, ...rows.flatMap(rowItems)] : [];
+}
 
 export function treeItems(model, folded, empty = "No repos yet", bands = new Set()) {
   if (!model.repos.length) return [{ key: "empty", type: "empty", text: empty }];
   return model.repos.flatMap((repo) => [
     { key: repoKey(repo), type: "repo", repo, folded: folded.has(repo.root) },
-    ...(folded.has(repo.root) ? [] : [...bandItems(repo, bands), ...archivedFold(repo)]),
+    ...(folded.has(repo.root) ? [] : [...bandItems(repo, bands), ...archivedItems(repo)]),
   ]);
 }
 
@@ -266,7 +276,8 @@ export function listItems(model, { all = false, empty = "No repos yet", bands = 
   if (all) return treeItems(model, folded, empty, bands);
   const repo = model.repos[0];
   if (!repo) return [{ key: "empty", type: "empty", text: empty }];
-  return repo.bands.length ? [...bandItems(repo, bands), ...archivedFold(repo)] : [{ key: "empty", type: "empty", text: "No sessions" }, ...archivedFold(repo)];
+  const shown = bandItems(repo, bands);
+  return [...(shown.length ? shown : [{ key: "empty", type: "empty", text: "No sessions" }]), ...archivedItems(repo)];
 }
 
 const columnsMemo = new WeakMap();
