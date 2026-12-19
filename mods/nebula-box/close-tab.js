@@ -1,6 +1,7 @@
-// CloseTab asks before ⌘W closes a tab that holds a session, running, asleep or stopped (role "close-tab"; props:
-// { tab, name, sessions }). Herdr itself only asks before closing a workspace's last tab, and closing a tab ends its
-// sessions. Enter closes it, A archives it instead (kept, out of the way), Esc keeps it.
+// CloseTab asks before ⌘W closes a tab (role "close-tab"; props: { tab, name, sessions }; sessions: how many it holds,
+// running, asleep or stopped, 0 for a plain terminal). Herdr itself only asks before closing a workspace's last tab, and
+// closing a tab ends what runs in it. Enter closes it, Esc (or ⌘W again) keeps it, and A archives a session instead
+// (kept, out of the way).
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, theme, run } from "herdr";
@@ -24,14 +25,14 @@ export class CloseTab {
   render() {
     const t = theme(),
       p = props() ?? {},
-      n = Number(p.sessions) || 1;
+      n = Number(p.sessions) || 0;
     return v_flex()
       .id("close-tab")
       .track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (escapeKey(e, cx, p.overlay)) return;
         if (e.key === "enter") this.act("tab.close");
-        else if (e.key === "a") this.act("tab.settle");
+        else if (e.key === "a" && n) this.act("tab.settle");
         else return;
         cx.stop_propagation();
       })
@@ -45,7 +46,11 @@ export class CloseTab {
         div()
           .text_size(fs(12))
           .text_color(t.muted)
-          .child(`Ends its ${n === 1 ? "session" : `${n} sessions`}. Archive keeps ${n === 1 ? "it" : "them"}, out of the way (A).`),
+          .child(
+            n
+              ? `Ends its ${n === 1 ? "session" : `${n} sessions`}. Archive keeps ${n === 1 ? "it" : "them"}, out of the way (A).`
+              : "Ends whatever runs in it.",
+          ),
       )
       .child(div().flex_1())
       .child(
@@ -53,7 +58,7 @@ export class CloseTab {
           .gap(8)
           .justify_end()
           .child(button(t, "ct-cancel", "Cancel", "plain", () => closeOverlay(p.overlay)))
-          .child(button(t, "ct-archive", "Archive", "plain", () => this.act("tab.settle")))
+          .when(n > 0, (el) => el.child(button(t, "ct-archive", "Archive", "plain", () => this.act("tab.settle"))))
           .child(button(t, "ct-close", "Close", "danger", () => this.act("tab.close"))),
       );
   }

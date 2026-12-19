@@ -17,5 +17,8 @@
     "cmd-7": "nebula.tab7",
     "cmd-8": "nebula.tab8",
     "cmd-9": "nebula.tab9"
+  },
+  "mod:nebula-box": {
+    "cmd-w": "overlay.close"
   }
 }

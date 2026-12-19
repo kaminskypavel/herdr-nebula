@@ -63,6 +63,6 @@ test("sessionsIn counts a tab's sessions, running, asleep or stopped, not its sh
   ];
   assert.equal(sessionsIn(ts, "tb1"), 2);
   assert.equal(sessionsIn(ts, "tb3"), 0);
-  assert.equal(sessionsIn(ts, "tb4"), 1); // asleep: ⌘W still asks
-  assert.equal(sessionsIn(ts, "tb5"), 0); // a plain shell closes at once
+  assert.equal(sessionsIn(ts, "tb4"), 1); // asleep
+  assert.equal(sessionsIn(ts, "tb5"), 0); // a plain shell
 });

@@ -539,16 +539,13 @@ export class Rail {
       });
   }
 
-  // ⌘W in the nebula layout: a tab with a session, asleep or stopped too, asks first (nebula-box close-tab.js); any other closes at
-  // once, as Herdr's own ⌘W does (which still asks before a workspace's last tab).
+  // ⌘W in the nebula layout: every tab asks first (nebula-box close-tab.js), a plain terminal too. While one of nebula's
+  // dialogs has the keys ⌘W closes that dialog (keys/nebula.keys.json, "mod:nebula-box"): without its own binding a second
+  // ⌘W could reach Herdr's global one, tab.close, which ends the tab under the dialog without asking.
   closeTab() {
     const f = focused();
     if (!f?.tab) return;
     const sessions = sessionsIn(terminals(), f.tab);
-    if (!sessions) {
-      run("tab.close", { id: f.tab });
-      return;
-    }
     const name =
       spaces()
         .flatMap((s) => s.tabs ?? [])

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {
   DEFAULTS,
   SOUND_CHOICES,
@@ -92,6 +93,12 @@ test("with no rebinds the groups show the built-in keys", () => {
   assert.equal(rowOf(groups, "Board", "new, presets, view").keys, "p t v");
   assert.equal(rowOf(groups, "Board", "clear Up next, clear all waiting").keys, "e ⇧E");
   assert.equal(rowOf(groups, "Anywhere", "new session (p on the board)").keys, "⌘K");
+});
+
+test("⌘W asks in the nebula layout, and inside a nebula dialog it closes only the dialog", () => {
+  const keys = JSON.parse(fs.readFileSync(new URL("../keys/nebula.keys.json", import.meta.url), "utf8"));
+  assert.equal(keys["layout:nebula"]["cmd-w"], "nebula.close");
+  assert.equal(keys["mod:nebula-box"]["cmd-w"], "overlay.close");
 });
 
 test("a rebind of the focus key in keys() shows the new key", () => {
