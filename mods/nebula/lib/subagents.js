@@ -36,7 +36,7 @@ export function tree(kids, addr, lead = [], seen = new Set([addr])) {
 // Sub-agents an agent runs inside itself (Claude Code's), which have no terminal: the
 // `herdr-nebula hook subagent` hooks put each on the agent's own terminal as one label,
 // key `nebula.sub.<id>`, value a JSON string {"type", "desc" (what it was asked to do),
-// "model", "at" (ms since epoch)}; the stop hook removes it. Oldest first. A label that
+// "model", "effort" (known from its first reply on), "at" (ms since epoch)}; the stop hook removes it. Oldest first. A label that
 // isn't that shape is skipped, and so is one older than 12 hours (the stop hook never
 // ran: the agent was killed mid-run) when `now` is given. The app is always Claude Code's
 // unless the JSON says otherwise ("app").
@@ -60,6 +60,7 @@ export function hookSubs(labels, now = null) {
       at: Number.isFinite(d.at) ? d.at : 0,
       desc: typeof d.desc === "string" ? d.desc : "",
       model: typeof d.model === "string" ? d.model : "",
+      effort: typeof d.effort === "string" ? d.effort : "",
     };
     if (!h.id || (now !== null && h.at && now - h.at >= HOOK_MAX_AGE)) continue;
     out.push(h);
@@ -76,10 +77,17 @@ export const sameApp = (parentApp, app) => {
   return Boolean(p && a) && (p === a || p.startsWith(`${a}-`) || p.startsWith(a));
 };
 
-export const subRow = (h) => ({ text: h.desc || h.type || "sub-agent", badge: h.model });
+export const subRow = (h) => ({ text: h.desc || h.type || "sub-agent", badge: [h.model, h.effort].filter(Boolean).join(" \u00b7 ") });
+
+// The model and effort `badges` share, or "" when they differ. One whose sub-agent has not replied yet still lacks its
+// end ("opus" beside "opus 5.6 · xhigh"): then only the part all of them have.
+function sharedBadge(badges) {
+  const [least] = [...badges].sort((a, b) => a.length - b.length);
+  return badges.every((b) => b.startsWith(least)) ? least : "";
+}
 
 // The lines under a session's row for its sub-agents. One: its row alone. More: a header with what they share (how
-// many, the model, the longest age), then the first SUBS_SHOWN rows and a "+N more" line. A row says only what differs
+// many, the model and effort, the longest age), then the first SUBS_SHOWN rows and a "+N more" line. A row says only what differs
 // from the header, and one that needs you is never left behind "+N more". `view` is what the user clicked: "folded"
 // (the header alone), "all" (every row) or "". `last` marks the line the rail ends on.
 export const SUBS_SHOWN = 3;
@@ -89,7 +97,7 @@ export function subLines(subs, view = "") {
   if (!subs.length) return [];
   const rows = subs.map((s) => ({ part: "row", sub: { ...s, tip: tipOf(s) } }));
   if (rows.length === 1) return [{ ...rows[0], last: true }];
-  const model = subs.every((s) => s.badge === subs[0].badge) ? subs[0].badge : "",
+  const model = sharedBadge(subs.map((s) => s.badge)),
     age = subs.find((s) => s.age)?.age ?? "", // oldest first
     folded = view === "folded";
   const head = {

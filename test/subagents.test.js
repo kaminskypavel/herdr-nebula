@@ -7,6 +7,8 @@ const label = (o) => JSON.stringify({ at: 1000, ...o });
 test("a sub-agent label with a description and model yields that text and badge", () => {
   const [h] = hookSubs({ "nebula.sub.a1": label({ type: "general-purpose", desc: "Doc review: coherence", model: "haiku" }) });
   assert.deepEqual(subRow(h), { text: "Doc review: coherence", badge: "haiku" });
+  const [e] = hookSubs({ "nebula.sub.a1": label({ desc: "Build unit 2", model: "sonnet 5.6", effort: "high" }) });
+  assert.equal(subRow(e).badge, "sonnet 5.6 \u00b7 high");
 });
 
 test("a sub-agent label without them falls back to its type and no badge", () => {
@@ -117,4 +119,16 @@ test("terminal sub-agents nest under their parent, depth first", () => {
       ["d", "└"],
     ],
   );
+});
+
+test("the header says the model and effort all of them share; one still to reply does not split it", () => {
+  const badges = (...bs) => {
+    const lines = subLines(running(bs.length).map((s, i) => ({ ...s, badge: bs[i] })));
+    return [lines[0].text, ...lines.slice(1).map((l) => l.sub.badge)];
+  };
+  const x = "opus 5.6 \u00b7 xhigh";
+  assert.deepEqual(badges(x, x), [`2 agents \u00b7 ${x}`, "", ""]);
+  assert.deepEqual(badges(x, "opus"), ["2 agents \u00b7 opus", "", ""]);
+  assert.deepEqual(badges(x, "opus 5.6 \u00b7 high"), ["2 agents", x, "opus 5.6 \u00b7 high"]);
+  assert.deepEqual(badges(x, ""), ["2 agents", x, ""]); // a terminal's own sub-agent has none
 });

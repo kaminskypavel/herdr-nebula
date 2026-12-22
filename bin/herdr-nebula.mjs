@@ -209,8 +209,19 @@ function hookPrompt(app, given = null) {
 // for the label format); stop removes the label.
 // Claude Code writes that file only after this hook returns (35 ms after it read, measured 2026-12-19), so waiting
 // here cannot work: start labels the type at once and leaves a detached `describe` behind to add the rest.
-const MODEL_FAMILY = /opus|sonnet|haiku/i;
+// The effort is in no hook or meta file, only on each reply in the sub-agent's own transcript (agent-<id>.jsonl beside
+// the meta file), with the exact model. The first reply lands 2.4 s after the start, 6.4 s at most (343 sub-agents,
+// measured 2026-12-22).
+const MODEL = /(opus|sonnet|haiku|fable)(?:-(\d{1,2})(?:-(\d{1,2}))?(?!\d))?/i;
 const META_WAIT_MS = 3000;
+const REPLY_WAIT_MS = 15000;
+
+// "claude-opus-5-6" -> "opus 5.6", "sonnet" -> "sonnet"; "inherit" (its parent's) says nothing yet.
+function modelName(id) {
+  const m = MODEL.exec(id);
+  if (m) return [m[1].toLowerCase(), [m[2], m[3]].filter(Boolean).join(".")].filter(Boolean).join(" ");
+  return id === "inherit" ? "" : clean(id).slice(0, 40);
+}
 
 function metaFile(input, id) {
   if (!input.transcript_path || !input.session_id) return "";
@@ -225,31 +236,60 @@ function readMeta(file) {
   }
 }
 
+// What the sub-agent's first reply says it runs on: { model, effort }, or null before that reply.
+function ranOn(transcript) {
+  let text = "";
+  try {
+    text = fs.readFileSync(transcript, "utf8");
+  } catch {}
+  for (const line of text.split("\n")) {
+    if (!line.includes('"effort":')) continue;
+    try {
+      const d = JSON.parse(line);
+      if (d.type === "assistant" && typeof d.effort === "string")
+        return { model: modelName(String(d.message?.model ?? "")), effort: clean(d.effort).slice(0, 12) };
+    } catch {} // a line still being written
+  }
+  return null;
+}
+
+// `read`'s first truthy value, tried every `every` ms for `ms`; else its last.
+async function poll(ms, every, read) {
+  for (const until = Date.now() + ms; ; await sleep(every)) {
+    const v = read();
+    if (v || Date.now() >= until) return v;
+  }
+}
+
 function described(meta) {
-  const model = clean(meta.model ?? "");
   return {
     desc: Array.from(clean(meta.description ?? ""))
       .slice(0, 120)
       .join(""),
-    model: MODEL_FAMILY.exec(model)?.[0].toLowerCase() ?? model.slice(0, 40),
+    model: modelName(String(meta.model ?? "")),
   };
 }
 
-// Adds the description and model to a running sub-agent's label once its meta file is there. A label already gone
-// (the sub-agent stopped) stays gone.
+// Adds `more` to a running sub-agent's label. A label already gone (the sub-agent stopped) stays gone: false.
+function addToLabel(term, key, more) {
+  deadline = Date.now() + BUDGET_MS;
+  const label = hcLabels(term)[key];
+  if (label) setLabel(term, key, JSON.stringify({ ...JSON.parse(label), ...more }));
+  return Boolean(label);
+}
+
+// Completes a running sub-agent's label: its description and model once the meta file is there, then its effort and
+// exact model once it has replied.
 async function describeSubagent(key, file) {
   const term = process.env.HC_TERMINAL_ID;
   if (!term || !key?.startsWith(SUB_PREFIX) || !file) return;
-  const until = Date.now() + META_WAIT_MS;
-  let meta = readMeta(file);
-  while (!meta.description && Date.now() < until) {
-    await sleep(50);
-    meta = readMeta(file);
-  }
-  if (!meta.description) return;
-  deadline = Date.now() + BUDGET_MS;
-  const label = hcLabels(term)[key];
-  if (label) setLabel(term, key, JSON.stringify({ ...JSON.parse(label), ...described(meta) }));
+  const meta = await poll(META_WAIT_MS, 50, () => {
+    const m = readMeta(file);
+    return m.description ? m : null;
+  });
+  if (!meta || !addToLabel(term, key, described(meta))) return;
+  const on = await poll(REPLY_WAIT_MS, 250, () => ranOn(file.replace(/\.meta\.json$/, ".jsonl")));
+  if (on) addToLabel(term, key, { effort: on.effort, ...(on.model && { model: on.model }) });
 }
 
 function hookSubagent(phase) {
@@ -269,7 +309,7 @@ function hookSubagent(phase) {
   const file = metaFile(input, id),
     meta = readMeta(file);
   setLabel(term, key, JSON.stringify({ type: clean(input.agent_type ?? meta.agentType ?? "").slice(0, 60), ...described(meta), at: Date.now() }));
-  if (file && !meta.description)
+  if (file)
     spawn(process.execPath, [fileURLToPath(import.meta.url), "hook", "subagent", "claude", "describe", key, file], { detached: true, stdio: "ignore" }).unref();
 }
 

@@ -317,7 +317,7 @@ test("subagent start labels the terminal with type, description and model from t
   assert.equal(r.status, 0);
   assert.equal(r.stdout, "");
   const v = JSON.parse(w.state().labels[subKey]);
-  assert.deepEqual({ ...v, at: typeof v.at }, { type: "Explore", desc: "Find the login handlers", model: "haiku", at: "number" });
+  assert.deepEqual({ ...v, at: typeof v.at }, { type: "Explore", desc: "Find the login handlers", model: "haiku 4.5", at: "number" });
 });
 
 test("subagent start without a meta file still labels the type", () => {
@@ -347,6 +347,22 @@ test("a meta file written after the subagent start hook returns still names the 
   subMeta(w, { agentType: "Explore", description: "Research Nordic countries", model: "sonnet" });
   const v = await labelWhen(w, (l) => l.desc);
   assert.deepEqual(v, { type: "Explore", desc: "Research Nordic countries", model: "sonnet", at: first.at });
+});
+
+test("a subagent's label gains its effort and exact model once it has replied", async () => {
+  const w = world();
+  const at = subMeta(w, { agentType: "fork", description: "Extend the factor table", model: "inherit" });
+  assert.equal(w.run(["hook", "subagent", "claude", "start"], subEvent(at)).status, 0);
+  assert.equal(JSON.parse(w.state().labels[subKey]).model, ""); // its parent's, not known yet
+  const lines = [
+    { type: "user", message: { content: 'say {"effort":"low"}' } },
+    { type: "attachment", effort: "low" },
+    { type: "assistant", effort: "xhigh", message: { model: "claude-opus-5-6" } },
+  ];
+  const file = path.join(w.dir, "proj", "sess", "subagents", "agent-a1.jsonl");
+  fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join("\n") + '\n{"type":"assistant","effort":"lo');
+  const v = await labelWhen(w, (l) => l.effort);
+  assert.deepEqual([v?.desc, v?.model, v?.effort], ["Extend the factor table", "opus 5.6", "xhigh"]);
 });
 
 test("a subagent that stopped before its meta file was read gets no label back", () => {
