@@ -85,7 +85,12 @@ export const shownIn = (model, root, terminal) => (terminal && rootOf(model, ter
 // look (null: none). A pick resets the cursor (`reset`), onto the session shown when it is that project's (shownIn), so
 // a focus change seen in the same look cannot leave it on another project's row. Otherwise a change of focused terminal
 // moves it there (followFocus). `id` is the session to go to, or null.
-export function cursorTick({ terminal, last, boardKeys, model, picked = null }) {
+// `starting` is the tab shown at a launch or a reload, until the cursor has a place (null after). The session shown then
+// had the focus before the board first looked, so no change moves the cursor to it: it goes there once the board lists
+// it, if the tab shows its project.
+export function cursorTick({ terminal, last, boardKeys, model, picked = null, starting = null }) {
   const f = followFocus({ terminal, last, boardKeys, model });
-  return picked === null ? { last: f.last, id: f.id, reset: false } : { last: f.last, id: shownIn(model, picked, terminal), reset: true };
+  if (picked !== null) return { last: f.last, id: shownIn(model, picked, terminal), reset: true };
+  const first = starting !== null && !boardKeys && (starting === ALL ? rootOf(model, terminal) && terminal : shownIn(model, starting, terminal));
+  return { last: f.last, id: f.id ?? (first || null), reset: false };
 }

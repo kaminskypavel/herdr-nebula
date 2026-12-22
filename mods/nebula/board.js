@@ -260,6 +260,7 @@ export class Board {
     this.tabRoots = []; // the project tabs, in order
     const f = focused();
     this.lastTerm = f?.terminal ?? f?.agent ?? null; // the last focused terminal seen, for follow focus
+    this.starting = true; // the cursor has no place yet (lib/tabs.js cursorTick)
     this.open = []; // the open project roots, in tab order (sync keeps it)
     this.seen = null; // the ids that needed you at the last sync (lib/open.js)
     this.checkouts = {};
@@ -655,9 +656,17 @@ export class Board {
     // A project pick (its icon, ⌘n) or a change of focused terminal moves the cursor (lib/tabs.js cursorTick).
     const repo = shared(REPO),
       tabPicked = repo !== this.repo ? repo : null;
-    if (tabPicked !== null || (term !== this.lastTerm && this.all)) {
-      const r = cursorTick({ terminal: term, last: this.lastTerm, boardKeys: has, model: this.all ?? { repos: [] }, picked: tabPicked });
+    if (tabPicked !== null || ((term !== this.lastTerm || this.starting) && this.all)) {
+      const r = cursorTick({
+        terminal: term,
+        last: this.lastTerm,
+        boardKeys: has,
+        model: this.all ?? { repos: [] },
+        picked: tabPicked,
+        starting: this.starting ? this.tab : null,
+      });
       this.lastTerm = r.last;
+      this.starting = this.starting && !r.id && !r.reset && !has;
       if (r.reset) {
         this.repo = repo;
         this.place(null);
@@ -670,7 +679,7 @@ export class Board {
         this.cursor = `repo:${repo}`;
         this.reveal(cx, this.cursor, "top");
       }
-      cx.notify();
+      if (!this.starting) cx.notify();
     }
     if (rootsKey(store()) !== this.rootsKey) this.loadAll(cx);
     if (this.missed && onScreen()) {

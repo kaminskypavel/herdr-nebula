@@ -270,6 +270,14 @@ test("the board's cursor follows project picks and focus changes", async () => {
   // No pick: the same focus moves nothing; while the board has the keys a change waits (last stays) until they leave.
   assert.deepEqual(tick({ terminal: "sigal", last: "sigal" }), { last: "sigal", id: null, reset: false });
   assert.deepEqual(tick({ terminal: "lean", last: "sigal", boardKeys: true }), { last: "sigal", id: null, reset: false });
+  // A launch or a reload: the session shown already had the focus. It waits until the board lists it, and stays on the tab.
+  const start = (o) => tick({ terminal: "lean", last: "lean", ...o }).id;
+  assert.equal(start({ starting: "/libby" }), "lean");
+  assert.equal(start({ starting: ALL }), "lean");
+  assert.equal(start({ starting: "/libby", model: { repos: [] } }), null);
+  assert.equal(start({ starting: "/other" }), null);
+  assert.equal(start({ starting: "/libby", boardKeys: true }), null);
+  assert.equal(start({ starting: null }), null);
   // A terminal the board does not list (a shell outside any project): remembered, not gone to.
   assert.deepEqual(tick({ terminal: "zsh9", last: "sigal" }), { last: "zsh9", id: null, reset: false });
 });
