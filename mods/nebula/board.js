@@ -146,7 +146,7 @@ import {
   objectsOnly,
 } from "./lib/viewmodel.js";
 import { arrange, cleanSort, moveRow, SORTS, SORT_TITLE, SORT_TIP } from "./lib/arrange.js";
-import { tabOf, scopeModel, tabKey, landOn, followFocus, foldAllState, allFolded } from "./lib/tabs.js";
+import { tabOf, scopeModel, tabKey, landOn, foldAllState, allFolded, cursorTick } from "./lib/tabs.js";
 import * as tree from "./views/tree.js";
 import * as cards from "./views/cards.js";
 import * as columns from "./views/columns.js";
@@ -652,21 +652,20 @@ export class Board {
       if (f?.pane) this.lastPane = f.pane;
       if (this.previewed && f?.terminal && f.terminal !== this.previewed.address) this.previewed = null; // the user went elsewhere
     }
-    if (term !== this.lastTerm && this.all) {
-      const r = followFocus({ terminal: term, last: this.lastTerm, boardKeys: has, model: this.all });
+    // A project pick (its icon, ⌘n) or a change of focused terminal moves the cursor (lib/tabs.js cursorTick).
+    const repo = shared(REPO),
+      tabPicked = repo !== this.repo ? repo : null;
+    if (tabPicked !== null || (term !== this.lastTerm && this.all)) {
+      const r = cursorTick({ terminal: term, last: this.lastTerm, boardKeys: has, model: this.all ?? { repos: [] }, picked: tabPicked });
       this.lastTerm = r.last;
-      const away = r.id && this.stay && Date.now() < this.stay.until && whereIs(this.all, r.id)?.repo.root !== this.stay.root;
-      if (r.id && !away) {
-        this.goTo(r.id, cx);
-        cx.notify();
+      if (r.reset) {
+        this.repo = repo;
+        this.place(null);
+        this.cols = {};
       }
-    }
-    const repo = shared(REPO);
-    if (repo !== this.repo) {
-      this.repo = repo;
-      this.place(null);
-      this.cols = {};
-      if (this.view === "tree" && repo && repo !== ALL) {
+      const away = !r.reset && r.id && this.stay && Date.now() < this.stay.until && whereIs(this.all, r.id)?.repo.root !== this.stay.root;
+      if (r.id && !away) this.goTo(r.id, cx);
+      else if (r.reset && this.view === "tree" && repo && repo !== ALL) {
         this.unfold(repo);
         this.cursor = `repo:${repo}`;
         this.reveal(cx, this.cursor, "top");

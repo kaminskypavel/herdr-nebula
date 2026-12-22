@@ -75,3 +75,17 @@ export function landing(model, root, last) {
 
 // The project root holding terminal `address` in buildBoard's model, or null.
 export const rootOf = (model, address) => model.repos.find((r) => r.bands.some((b) => b.rows.some((x) => x.address === address)))?.root ?? null;
+
+// Where the board's cursor goes once project `root` is picked: the session the main area shows (`terminal`, the focused
+// one) when it is one of that project's, else null. Picking a project often shows the terminal that already had the focus,
+// so no change of focus would move the cursor to it.
+export const shownIn = (model, root, terminal) => (terminal && rootOf(model, terminal) === root ? terminal : null);
+
+// The board's cursor on one look at the focus -> { last, id, reset }. `picked` is the project tab picked since the last
+// look (null: none). A pick resets the cursor (`reset`), onto the session shown when it is that project's (shownIn), so
+// a focus change seen in the same look cannot leave it on another project's row. Otherwise a change of focused terminal
+// moves it there (followFocus). `id` is the session to go to, or null.
+export function cursorTick({ terminal, last, boardKeys, model, picked = null }) {
+  const f = followFocus({ terminal, last, boardKeys, model });
+  return picked === null ? { last: f.last, id: f.id, reset: false } : { last: f.last, id: shownIn(model, picked, terminal), reset: true };
+}

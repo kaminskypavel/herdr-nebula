@@ -237,3 +237,39 @@ test("allFolded: All counts projects, a project tab counts its worktrees; the bu
   assert.equal(allFolded(foldAllState(none, repos.slice(0, 1), true, "/a"), repos.slice(0, 1), "/a"), true);
   assert.equal(allFolded(none, [], ALL), false);
 });
+
+test("after a project pick the cursor goes to the session shown, when it is that project's", async () => {
+  const { shownIn } = await import("../mods/nebula/lib/tabs.js");
+  const model = {
+    repos: [
+      { root: "/libby", bands: [{ rows: [{ address: "tla" }] }, { rows: [{ address: "sigal" }] }] },
+      { root: "/other", bands: [{ rows: [{ address: "o1" }] }] },
+    ],
+  };
+  assert.equal(shownIn(model, "/libby", "sigal"), "sigal");
+  assert.equal(shownIn(model, "/libby", "o1"), null); // the old project's pane, still in front a moment
+  assert.equal(shownIn(model, "/libby", null), null);
+});
+
+test("the board's cursor follows project picks and focus changes", async () => {
+  const { cursorTick } = await import("../mods/nebula/lib/tabs.js");
+  const r = (id) => ({ id, address: id });
+  // As buildBoard has them: each project's rows, and the same rows by worktree.
+  const repo = (root, ...bands) => ({ root, bands: bands.map((ids) => ({ rows: ids.map(r) })), rows: bands.flat().map(r) });
+  const model = { repos: [repo("/libby", ["tla"], ["sigal", "lean"]), repo("/other", ["o1"])] };
+  const tick = (o) => cursorTick({ boardKeys: false, model, ...o });
+  // The bug: Libby picked while its sigal session already had the focus. No focus change, yet the cursor goes to sigal, not tla.
+  assert.deepEqual(tick({ terminal: "sigal", last: "sigal", picked: "/libby" }), { last: "sigal", id: "sigal", reset: true });
+  // The pick and the focus landing in the same look: the session shown there.
+  assert.deepEqual(tick({ terminal: "lean", last: "o1", picked: "/libby" }), { last: "lean", id: "lean", reset: true });
+  // Picked while the old project's pane is still in front: reset only; the next look follows the focus once it lands.
+  assert.deepEqual(tick({ terminal: "o1", last: "o1", picked: "/libby" }), { last: "o1", id: null, reset: true });
+  assert.deepEqual(tick({ terminal: "lean", last: "o1" }), { last: "lean", id: "lean", reset: false });
+  // All picked: reset, no row to land on.
+  assert.deepEqual(tick({ terminal: "sigal", last: "sigal", picked: "all" }), { last: "sigal", id: null, reset: true });
+  // No pick: the same focus moves nothing; while the board has the keys a change waits (last stays) until they leave.
+  assert.deepEqual(tick({ terminal: "sigal", last: "sigal" }), { last: "sigal", id: null, reset: false });
+  assert.deepEqual(tick({ terminal: "lean", last: "sigal", boardKeys: true }), { last: "sigal", id: null, reset: false });
+  // A terminal the board does not list (a shell outside any project): remembered, not gone to.
+  assert.deepEqual(tick({ terminal: "zsh9", last: "sigal" }), { last: "zsh9", id: null, reset: false });
+});
