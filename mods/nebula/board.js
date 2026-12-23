@@ -15,7 +15,7 @@
 //   nebula.resumed      { [nebulaId]: terminal } the nebula sessions this board resumed in Herdr (written here)
 //   nebula.pinned       the terminal pinned beside the active tab, or null (written here; lib/pin.js edits the layout)
 //   nebula.flash        { text, n, undo? } a dialog's line for the status line (lib/flash.js)
-//   nebula.goto         { id, n } the jump palette's pick: the cursor goes to that session
+//   nebula.goto         { id, n } the jump palette's pick or a clicked notification: the cursor goes to that session
 //   nebula.cleared      { [row id]: clearKey } what e (the Up next item) and E (everything waiting) cleared (lib/waiting.js)
 //   nebula.replies      { [row id]: { key, line } } the line each waiting agent last said, read here from its transcript (lib/reply.js)
 // Moving the cursor (j, k, arrows, the attention keys, a click) shows that agent in the main area

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eventOf, terminalOf, sessionName, projectOf, sessionOf, lastReply, gist, agentLines } from "../mods/nebula-toast/lib.js";
+import { eventOf, clickOf, terminalOf, sessionName, projectOf, sessionOf, lastReply, gist, agentLines } from "../mods/nebula-toast/lib.js";
 
 const term = {
   address: "t20",
@@ -104,4 +104,14 @@ test("the popup's icon is the icon bar's for the project holding the agent's fol
   assert.equal(iconOf(icons, "/r/libbyx"), null);
   assert.equal(iconOf(undefined, "/r"), null);
   assert.equal(DOT_OF["needs you"], "ansi1");
+});
+
+test("a click on an agent's alert goes through the icon bar, so the board's cursor goes there too; others run their action", () => {
+  const go = { name: "nebula.goto-t20", args: {} };
+  assert.deepEqual(clickOf({ title: "Claude Code finished", action: { name: "agent.focus", args: { terminal: "t20" } } }, term), go);
+  assert.deepEqual(clickOf({ title: "Claude Code needs you", action: { name: "tab.select", args: { id: "tb1" } } }, term), go);
+  assert.deepEqual(clickOf({ title: "Update ready", action: { name: "nebula.update" } }, term), { name: "nebula.update", args: {} });
+  const gone = { title: "Claude Code finished", action: { name: "agent.focus", args: { terminal: "t99" } } };
+  assert.deepEqual(clickOf(gone, null), gone.action, "a terminal that is gone: the action as Herdr sent it");
+  assert.equal(clickOf({ title: "Claude Code finished" }, term), null);
 });

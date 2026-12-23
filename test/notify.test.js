@@ -11,7 +11,8 @@ test("shq makes one shell word, even around quotes", () => {
 
 test("a click runs herdr-app against the window's home for that terminal, quoted", () => {
   const cmd = focusShell({ home: "/Users/o'neil/.config/herdr-app", bin: "/opt/my tools/herdr-app", terminal: "t1" });
-  assert.equal(cmd, `HERDR_APP_HOME='/Users/o'\\''neil/.config/herdr-app' '/opt/my tools/herdr-app' do agent.focus '{"terminal":"t1"}'`);
+  const go = `HERDR_APP_HOME='/Users/o'\\''neil/.config/herdr-app' '/opt/my tools/herdr-app' do`;
+  assert.equal(cmd, `${go} 'nebula.goto-t1' || ${go} agent.focus '{"terminal":"t1"}'`);
 });
 
 test("terminal-notifier gets the title, message, group, activation and the click command; a quote in the title survives", () => {
@@ -33,7 +34,7 @@ test("terminal-notifier gets the title, message, group, activation and the click
     "-activate",
     BUNDLE,
     "-execute",
-    `HERDR_APP_HOME='/h' '/b/herdr-app' do agent.focus '{"terminal":"t1"}'`,
+    `HERDR_APP_HOME='/h' '/b/herdr-app' do 'nebula.goto-t1' || HERDR_APP_HOME='/h' '/b/herdr-app' do agent.focus '{"terminal":"t1"}'`,
   ]);
 });
 

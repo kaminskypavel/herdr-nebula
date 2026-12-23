@@ -178,6 +178,8 @@ export class Rail {
           if (passFocusOn({ pending: Boolean(this.repick), at: this.repickedAt, now: Date.now(), ms: REPICK_MS })) run("pane.go", { direction: "right" });
         } else if (c === "next" || c === "prev") this.jump(c === "next" ? 1 : -1);
         else if (c === "jump") this.openJump();
+        else if (c.startsWith("goto-"))
+          this.goTo(c.slice(5)); // a notification's click
         else if (c === "close")
           this.closeTab(); // ⌘W
         else if (c === "terminal" && shared(BOARD_KEYS) !== true)
@@ -673,7 +675,7 @@ export class Rail {
   }
 
   // A macOS notification for a row that started waiting: its project and session as the title, the agent's own
-  // line as the message. terminal-notifier's click runs `herdr-app do agent.focus` against this window's home;
+  // line as the message. terminal-notifier's click runs `herdr-app do nebula.goto-<id>` against this window's home;
   // without it (or herdr-app on PATH) osascript posts one with no click. Fired once per state change (look()).
   notifyArrival(row, repo, cx) {
     cx.spawn(async () => {
@@ -791,14 +793,27 @@ export class Rail {
       this.pull();
       return;
     }
-    const c = focusCommand(row),
-      stopped = row.exited && boardShown(); // folded: its own sleep screen has the keys, and Enter there wakes it
-    run(c.name, c.args);
-    // A tab of its own first (terminal.keep); the re-pick then shows the agent there.
-    this.repick = { c: c.name === "terminal.keep" ? { name: "agent.focus", args: { terminal: row.address } } : c, at: Date.now() + REPICK_MS, stopped };
+    const stopped = row.exited && boardShown(); // folded: its own sleep screen has the keys, and Enter there wakes it
+    this.showTwice(row.address, focusCommand(row), stopped);
     if (!stopped) return;
     setShared(GOTO, { id: row.address, n: Math.random() });
     this.pull();
+  }
+
+  // Shows an agent now and once more a beat later (watch()), when a click has given the keys to something else.
+  showTwice(id, c, stopped = false) {
+    run(c.name, c.args);
+    // A tab of its own first (terminal.keep); the second time then shows the agent there.
+    this.repick = { c: c.name === "terminal.keep" ? { name: "agent.focus", args: { terminal: id } } : c, at: Date.now() + REPICK_MS, stopped };
+  }
+
+  // A click on a notification, Herdr's or macOS's. Closing the toast gives the keys back to the board when it had them,
+  // and then it follows no change of focus (lib/tabs.js followFocus): the main area showed the agent while the board kept
+  // the old project and row. So the board is sent there too, as the jump palette does, and the agent gets the keys.
+  goTo(id) {
+    setShared(GOTO, { id, n: Math.random() });
+    const row = this.model.repos.flatMap((r) => r.rows).find((r) => r.address === id);
+    this.showTwice(id, row ? focusCommand(row) : { name: "agent.focus", args: { terminal: id } });
   }
 
   // ⌘1 to ⌘9: shows the nth project and flashes its name; a newer pick replaces the flash.

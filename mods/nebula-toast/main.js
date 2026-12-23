@@ -9,7 +9,7 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run, theme, terminals, exec, shared, setShared, window, home, appHome, readTextFile, writeTextFile } from "herdr";
-import { agentLines, terminalOf, sessionOf, TRANSCRIPT, lastReply, replyLine, eventOf, iconOf, DOT_OF } from "./lib.js";
+import { agentLines, clickOf, terminalOf, sessionOf, TRANSCRIPT, lastReply, replyLine, eventOf, iconOf, DOT_OF } from "./lib.js";
 
 // Reduce motion (Settings in nebula): the toast then simply appears.
 const stillOn = () => shared("nebula.settings")?.reduceMotion === true;
@@ -205,7 +205,8 @@ export default class Toast extends View {
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_click(() => {
-        if (p.action?.name) run(p.action.name, p.action.args ?? {});
+        const c = clickOf(p, terminalOf(p, terminals()));
+        if (c) run(c.name, c.args);
         closeOverlay(p.overlay);
       })
       .child(stillOn() ? content : content.transition("left", SLIDE).transition("opacity", SLIDE));

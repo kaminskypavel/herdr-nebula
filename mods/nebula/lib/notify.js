@@ -24,8 +24,14 @@ const oneLine = (s) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** The shell command a click runs: focus `terminal` in the window of the Herdr home `home`. */
-export const focusShell = ({ home, bin, terminal }) => `HERDR_APP_HOME=${shq(home)} ${shq(bin)} do agent.focus ${shq(JSON.stringify({ terminal }))}`;
+/**
+ * The shell command a click runs: go to `terminal` in the window of the Herdr home `home`. The icon bar does it (rail.js
+ * goTo), so the board's cursor goes along; without the icon bar (another layout by then) Herdr only shows the agent.
+ */
+export const focusShell = ({ home, bin, terminal }) => {
+  const go = `HERDR_APP_HOME=${shq(home)} ${shq(bin)} do`;
+  return `${go} ${shq(`nebula.goto-${terminal}`)} || ${go} agent.focus ${shq(JSON.stringify({ terminal }))}`;
+};
 
 /** The arguments for terminal-notifier. `group` replaces an older notification of the same row. */
 export const notifierArgs = ({ title, message, group, home, bin, terminal }) => [

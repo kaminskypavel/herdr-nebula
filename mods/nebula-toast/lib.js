@@ -17,6 +17,15 @@ export function terminalOf(p, terminals) {
   return (id && list.find((t) => t.address === id)) || (p?.body && list.find((t) => t.labels?.where === p.body)) || null;
 }
 
+// The command a click runs. One that shows an agent (Herdr's alerts) goes through the icon bar (nebula/rail.js goTo), so
+// the board's project and cursor go to that session too; anything else is the toast's own action. `term` is terminalOf's.
+export function clickOf(p, term) {
+  const a = p?.action;
+  if (!a?.name) return null;
+  const shows = term && (/focus$/.test(a.name) || eventOf(p.title));
+  return shows ? { name: `nebula.goto-${term.address}`, args: {} } : { name: a.name, args: a.args ?? {} };
+}
+
 // The session's name: the tab part of "space / tab"; a tab still called by its number has none.
 export function sessionName(where) {
   const tab = String(where ?? "")
