@@ -19,7 +19,8 @@ test("a missing or bad size leaves the design sizes", () => {
   }
 });
 
-// One type scale for the board and its dialogs: 11, 12, 13 and 15 px. Nothing is smaller than 11.
+// One type scale for the board and its dialogs: 11, 12, 13 and 15 px. Nothing is smaller than 11, but for a
+// worktree header's git numbers (views/row.js bandLine), which the user asked to have smaller.
 test("every fs() literal in the board and the box is on the type scale", async () => {
   const { readdirSync, readFileSync } = await import("node:fs");
   const files = ["mods/nebula", "mods/nebula/views", "mods/nebula/lib", "mods/nebula-box"].flatMap((dir) =>
@@ -27,7 +28,8 @@ test("every fs() literal in the board and the box is on the type scale", async (
       .filter((f) => f.endsWith(".js"))
       .map((f) => [`${dir}/${f}`, readFileSync(new URL(`../${dir}/${f}`, import.meta.url), "utf8")]),
   );
-  for (const [name, src] of files) {
+  for (const [name, whole] of files) {
+    const src = name === "mods/nebula/views/row.js" ? whole.replace("fs(9)", "") : whole;
     for (const m of src.matchAll(/\bfs\((\d+(?:\.\d+)?)\)/g)) assert.ok([11, 12, 13, 15].includes(Number(m[1])), `${name}: fs(${m[1]}) is off the scale`);
   }
 });

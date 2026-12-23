@@ -19,13 +19,14 @@ const PORTS_SHOWN = 3;
 // Row heights, for the virtual lists, which place rows by stated sizes.
 // `sessionTall` is a session row with the prompt line under its title.
 // asleep: a stopped or asleep session, one small line (the 2026-11-22 rows pick); sessionTall: a live one with its prompt.
-export const HEIGHT = { repo: 28, band: 32, session: 26, sessionTall: 38, asleep: 22, vacant: 26, sub: 22, shelf: 32, empty: 40 };
+export const HEIGHT = { repo: 28, band: 30, session: 26, sessionTall: 38, asleep: 22, vacant: 26, sub: 22, shelf: 30, empty: 40 };
 
 // The stated height of an item in a virtual list; opts: { promptLine } (the setting).
 // One small line: a stopped or asleep agent, or a plain terminal.
 const compact = (row) => (row.exited && !row.archived) || row.kind === "shell";
 const rowHeight = (row, promptLine) => (compact(row) ? HEIGHT.asleep : rowText(row, promptLine).sub ? HEIGHT.sessionTall : HEIGHT.session);
-export const itemHeight = (item, opts = {}) => rh(item.type === "session" ? rowHeight(item.row, opts.promptLine !== false) : HEIGHT[item.type]);
+export const itemHeight = (item, opts = {}) =>
+  rh(item.type === "session" ? rowHeight(item.row, opts.promptLine !== false) : HEIGHT[item.type]) - (item.tight ? STRIP_TOP - TIGHT_TOP : 0);
 
 const tone = (status, t) => t[COLOR[status]] ?? t.unknown;
 
@@ -174,6 +175,9 @@ const LIST_PAD = 8, // virtualList's px
   ROW_PAD = 10, // sessionLine's pr
   CELL = 42,
   CELL_GAP = 4;
+// A worktree header's star is its last cell (bandLine): a click this near the list's right edge is on it.
+const STAR_CELL = 14;
+export const STAR_HIT = LIST_PAD + ROW_PAD + STAR_CELL + 4;
 export const PORT_HIT = () => ({ inset: LIST_PAD + ROW_PAD, width: rh(CELL), gap: CELL_GAP, shown: PORTS_SHOWN });
 
 function portCells(row, t) {
@@ -217,6 +221,12 @@ export function entering(el, phase, id) {
 
 // The coffee cup beside the title of an agent kept awake (Herdr's pin): the sleep timer leaves it alone.
 export const awakeIcon = (t) => svg("mods/nebula/icons/coffee.svg").size(11).flex_none().text_color(t.accent);
+// The star of a worktree the user marked: filled in the accent, like the cup (yellow is the working star's); an outline when not.
+export const starIcon = (on, t) =>
+  svg(`mods/nebula/icons/star${on ? "-filled" : ""}.svg`)
+    .size(12)
+    .flex_none()
+    .text_color(on ? t.accent : t.muted);
 export const badge = (text, t) => div().flex_none().px(4).rounded(3).border(1).border_color(t.border).text_size(fs(11)).text_color(t.muted).child(text);
 
 // A 3px bar down the left edge of a row, inset 6px top and bottom: red for needs you, the accent for the
@@ -391,56 +401,107 @@ export function subLine(item, t, { indent = 30 }) {
     );
 }
 
-// A worktree's header, in the same shape as the Archived line under it (shelfLine): a chevron, its branch name, a
-// thin rule, then its ahead and diff counts as quiet colored text (and, folded, its sessions' status counts). Its
-// sessions sit flush under it (the 2026-11-22 session-rows pick, B: one header style).
-export function bandLine(band, t, { indent = 10, folded = false, click = null, menu = null, drop = null }) {
-  const parts = bandStats(band);
-  return h_flex()
-    .h(rh(HEIGHT.band))
-    .flex_none()
-    .pt(4)
-    .items_center()
-    .gap(8)
-    .pl(indent)
-    .pr(10)
-    .text_size(fs(11))
-    .text_color(t.muted)
-    .when(Boolean(click), (el) =>
-      el
-        .id(`band-${band.path}`)
-        .cursor_pointer()
-        .on_click((_e, cx) => click(`band:${band.path}`, cx)),
-    )
-    .when(Boolean(menu), (el) => el.id(`band-${band.path}`).on_mouse_down("right", (e, cx) => menu(`band:${band.path}`, e, cx)))
-    .when(Boolean(drop), (el) => el.id(`band-${band.path}`).on_mouse_up("left", (_e, cx) => drop(`band:${band.path}`, cx)))
-    .child(
-      div()
-        .w(10)
-        .flex_none()
-        .text_color(t.dim)
-        .child(folded ? "\u25b8" : "\u25be"),
-    )
-    .child(div().flex_none().text_size(fs(12)).font_medium().text_color(t.foreground).child(band.label))
-    .child(div().flex_1().h(1).bg(t.border))
-    .when(parts.length > 0, (el) =>
-      el.child(
-        h_flex()
+// The faint strip behind a header's text, from 10 px before its arrow to the row's end; the room above it parts the groups
+// (less of it under a folded header: `tight`, lib/viewmodel.js).
+const STRIP_TOP = 10,
+  TIGHT_TOP = 4,
+  STRIP_END = 2;
+const strip = (t, indent, top, selected = false) =>
+  div()
+    .absolute()
+    .left(indent - 10)
+    .right(0)
+    .top(top)
+    .bottom(STRIP_END)
+    .rounded(6)
+    .bg(selected ? t.selected : t.raised)
+    .opacity(selected ? 1 : 0.35); // well under the selected row's fill
+
+// A worktree's header, in the same shape as the Archived line under it (shelfLine): a chevron, its branch name, then
+// (folded) its sessions' status counts, then its ahead and diff counts in small colored text. One
+// header style (the 2026-11-22 session-rows pick, B), but it is a label, not a title: small and grey on a faint strip
+// with room above it, and its sessions, white, sit one step in, so the two never read alike (2026-12-22; they sat
+// flush before). At its right end the star the user marks it with: faint until it is on or under the pointer.
+export function bandLine(item, t, { indent = 10, selected = false, click = null, menu = null, drop = null, star = null }) {
+  const { band, folded } = item,
+    top = item.tight ? TIGHT_TOP : STRIP_TOP,
+    parts = bandStats(band),
+    counts = folded ? bandSummary(band) : [];
+  return (
+    h_flex()
+      .h(itemHeight(item))
+      .tooltip(band.label) // the header leaves out feat/ and the like, and a long name is cut
+      .relative()
+      .flex_none()
+      .pt(top)
+      .pb(STRIP_END)
+      .items_center()
+      .gap(8)
+      .pr(10)
+      .text_size(fs(11))
+      .text_color(selected ? t.foreground : t.muted)
+      .child(strip(t, indent, top, selected))
+      .when(Boolean(click), (el) =>
+        el
+          .id(`band-${band.path}`)
+          .cursor_pointer()
+          .on_click((_e, cx) => click(`band:${band.path}`, cx)),
+      )
+      .when(Boolean(menu), (el) => el.id(`band-${band.path}`).on_mouse_down("right", (e, cx) => menu(`band:${band.path}`, e, cx)))
+      .when(Boolean(drop), (el) => el.id(`band-${band.path}`).on_mouse_up("left", (_e, cx) => drop(`band:${band.path}`, cx)))
+      // The arrow is the part of the header that folds it (board.js onArrow): it lights up under the pointer, from the row's edge.
+      .child(
+        div()
+          .w(indent + 10)
+          .pl(indent)
           .flex_none()
-          .gap(6)
-          .opacity(0.8)
-          .children(parts.map((p) => div().flex_none().text_color(t[BAND_COLOR[p.kind]]).child(p.text))),
-      ),
-    )
-    .when(folded, (el) =>
-      el.child(
-        h_flex()
-          .gap(8)
-          .items_center()
+          .cursor_pointer()
+          .text_color(t.muted)
+          .hover((s) => s.text_color(t.foreground))
+          .child(folded ? "\u25b8" : "\u25be"),
+      )
+      .child(div().flex_1().min_w(0).truncate().font_medium().child(item.name))
+      .when(counts.length > 0, (el) =>
+        el.child(
+          h_flex()
+            .gap(8)
+            .items_center()
+            .flex_none()
+            .children(counts.map((p) => chip(p, t))),
+        ),
+      )
+      .when(parts.length > 0, (el) =>
+        el.child(
+          h_flex()
+            .flex_none()
+            .gap(6)
+            .text_size(fs(9)) // the one text under 11 px: the user likes the git numbers and wants them small (2026-12-22)
+            .opacity(0.8)
+            .children(parts.map((p) => div().flex_none().text_color(t[BAND_COLOR[p.kind]]).child(p.text))),
+        ),
+      )
+      .child(
+        div()
+          .w(STAR_CELL)
           .flex_none()
-          .children(bandSummary(band).map((p) => chip(p, t))),
-      ),
-    );
+          .flex()
+          .justify_end()
+          .cursor_pointer()
+          .opacity(band.starred ? 1 : 0.35)
+          .hover((s) => s.opacity(1))
+          .tooltip(band.starred ? "Unstar · *" : "Star · *")
+          .when(Boolean(star), (el) =>
+            el
+              .id(`star-${band.path}`)
+              .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+              .on_click((_e, cx) => {
+                cx.stop_propagation(); // the header under it folds on a click
+                star(band.path, cx);
+              }),
+          )
+          .child(starIcon(band.starred, t)),
+      )
+  );
 }
 
 export const chip = (p, t) =>
@@ -492,47 +553,52 @@ export function repoLine(repo, t, { folded, selected, click = null }) {
 // The "Archived · N" header at a project's end: a worktree header (bandLine) greyed out, folded (▸) or open (▾) above
 // the archived rows. A click shows or hides them; lists without per-row handlers send it through on_item_click with
 // the item's key.
-export const shelfLine = (item, t, click = null, indent = 10) =>
+export const shelfLine = (item, t, click = null, indent = 10, top = item.tight ? TIGHT_TOP : STRIP_TOP) =>
   h_flex()
-    .h(rh(HEIGHT.shelf))
+    .h(itemHeight(item))
+    .relative()
     .flex_none()
-    .pt(4)
+    .pt(top)
+    .pb(STRIP_END)
     .items_center()
     .gap(8)
     .pl(indent)
     .pr(10)
     .text_size(fs(11))
     .text_color(t.muted)
-    .when(Boolean(click), (el) =>
-      el
-        .id(`shelf-${item.key}`)
-        .cursor_pointer()
-        .hover((s) => s.text_color(t.foreground))
-        .on_click((_e, cx) => click(item.key, cx)),
-    )
+    .child(strip(t, indent, top))
+    .cursor_pointer()
+    .hover((s) => s.text_color(t.foreground))
+    .when(Boolean(click), (el) => el.id(`shelf-${item.key}`).on_click((_e, cx) => click(item.key, cx)))
     .child(
       div()
         .flex_none()
         .w(10)
-        .text_color(t.dim)
         .child(item.open ? "\u25be" : "\u25b8"),
     )
-    .child(div().flex_none().text_size(fs(12)).font_medium().child(item.text))
-    .child(div().flex_1().h(1).bg(t.border));
+    .child(div().flex_none().font_medium().child(item.text));
 
 export const emptyLine = (text, t) => h_flex().h(rh(HEIGHT.empty)).flex_none().items_center().px(14).text_size(fs(12)).text_color(t.muted).child(text);
 
-export function drawItem(item, t, { cursor, deep = false, click = null, menu = null, drop = null, pinned = null, promptLine = true, viewing, enters }) {
-  const selected = cursor === item.key;
+// Where a session's dot starts: under its worktree's name (the header's indent, its arrow and the gap after it).
+const STEP = 18;
+
+export function drawItem(
+  item,
+  t,
+  { cursor, deep = false, click = null, menu = null, drop = null, star = null, pinned = null, promptLine = true, viewing, enters },
+) {
+  const selected = cursor === item.key,
+    band = deep ? 24 : 10; // the header's indent; Archived's arrow sits under it
   switch (item.type) {
     case "repo":
       return repoLine(item.repo, t, { folded: item.folded, selected, click });
     case "band":
-      return bandLine(item.band, t, { indent: deep ? 24 : 10, folded: item.folded, click, menu, drop });
+      return bandLine(item, t, { indent: band, selected, click, menu, drop, star });
     case "session":
       return sessionLine(item.row, t, {
         selected,
-        indent: deep ? 32 : 14,
+        indent: band + STEP,
         click,
         pinned: item.row.id === pinned,
         promptLine,
@@ -542,13 +608,13 @@ export function drawItem(item, t, { cursor, deep = false, click = null, menu = n
     case "vacant":
       return vacantLine(item, t, {
         selected,
-        indent: deep ? 32 : 14,
+        indent: band + STEP,
         click,
       });
     case "sub":
-      return subLine(item, t, { indent: deep ? 48 : 30 });
+      return subLine(item, t, { indent: band + STEP + 16 });
     case "shelf":
-      return shelfLine(item, t, click, deep ? 24 : 10); // its arrow under the worktree headers' arrows
+      return shelfLine(item, t, click, band);
     default:
       return emptyLine(item.text ?? "", t);
   }

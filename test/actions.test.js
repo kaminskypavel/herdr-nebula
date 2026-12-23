@@ -347,6 +347,7 @@ test("a worktree header's menu opens the folder and, for a linked worktree, remo
   assert.deepEqual(
     worktreeActions({ editors: eds, editor: "open", deletable: true, sessions: 2 }).map((a) => [a.id, a.label]),
     [
+      ["star", "Star"],
       ["folder", "Open in Zed"],
       ["editor:finder", "Reveal in Finder"],
       ["terminal", "Open terminal"],
@@ -354,6 +355,7 @@ test("a worktree header's menu opens the folder and, for a linked worktree, remo
     ],
   );
   assert.equal(worktreeActions({ editors: eds, deletable: true }).at(-1).label, "Remove worktree");
+  assert.equal(worktreeActions({ editors: eds, starred: true })[0].label, "Unstar");
   assert.ok(!worktreeActions({ editors: eds, deletable: false }).some((a) => a.id === "removeWorktree"), "the repo's own checkout stays");
   const band = {
     rows: [

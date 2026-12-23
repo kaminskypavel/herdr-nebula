@@ -177,6 +177,8 @@ const SHORTCUTS = [
       { keys: [b("nebula.terminal", "⌘⇧T"), "⌃T"], text: "open a terminal here (asks first)" },
       { keys: ["⌥↑", "⌥↓"], text: "move a session (Manual sort)" },
       { keys: ["-", "="], text: "fold all, expand all" },
+      { keys: ["←", "→"], text: "fold, open this worktree" },
+      { keys: ["*"], text: "star this worktree: it goes on top" },
       { keys: ["p", "d"], text: "on an empty worktree: new, delete" },
       { keys: ["s"], text: "pin beside, again to unpin" },
       { keys: ["r", "a", "u", "d"], text: "rename, archive, unarchive (or undo), delete" },

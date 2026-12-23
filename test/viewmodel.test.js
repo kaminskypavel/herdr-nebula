@@ -15,6 +15,7 @@ import {
   projectItems,
   rollup,
   summaryParts,
+  bandName,
   bandParts,
   parseWt,
   objectsOnly,
@@ -446,6 +447,23 @@ test("a band carries its wt counts and shows them as parts", () => {
   assert.deepEqual(bandParts(band), ["↑2", "+48", "−6"]);
   assert.deepEqual(bandParts({ ahead: 0, added: 0, deleted: 0 }), []);
   assert.deepEqual(bandParts({ ahead: 0, added: 3, deleted: 0 }), ["+3"]);
+});
+
+test("a starred worktree is marked on its header and in Columns, folded or filtered", () => {
+  const path = "/r/alpha-worktrees/feat",
+    plain = buildBoard(fleet()),
+    m = buildBoard({ ...fleet(), starred: new Set([path, "/r/gone"]) }),
+    starsIn = (model) => model.repos.flatMap((r) => r.bands.filter((b) => b.starred).map((b) => b.path));
+  assert.deepEqual(starsIn(plain), []);
+  assert.deepEqual(starsIn(m), [path]);
+  assert.deepEqual(starsIn(arrange(m, { filter: "feat" })), [path]);
+  const items = treeItems(m, new Set(), undefined, new Set([path]));
+  assert.equal(items.find((i) => i.key === `band:${path}`).band.starred, true);
+  const pc = projectColumns(m, { project: "/r/alpha" });
+  assert.deepEqual(
+    pc.worktrees.filter((w) => w.starred).map((w) => w.key),
+    [path],
+  );
 });
 
 test("bands without sessions are left out", () => {
@@ -1028,4 +1046,28 @@ test("projectColumns marks a project with one worktree as single, so the WORKTRE
   };
   assert.equal(projectColumns(one, {}, "/r/a").single, true);
   assert.equal(projectColumns(two, {}, "/r/a").single, false);
+});
+
+test("a header names its branch without feat/ and the like, unless two would then read the same", () => {
+  const bands = [{ label: "feat/login" }, { label: "fix/login" }, { label: "feat/pk/cart" }, { label: "main" }, { label: "odd/" }, { label: null }];
+  assert.deepEqual(
+    bands.filter((b) => b.label).map((b) => bandName(bands, b.label)),
+    ["feat/login", "fix/login", "pk/cart", "main", "odd/"],
+  );
+});
+
+test("a folded band holds the cursor (an open one does not), and the header under it sits closer", () => {
+  const m = buildBoard(fleet()),
+    alpha = m.repos.find((r) => r.name === "alpha"),
+    [a, b] = alpha.bands,
+    items = listItems(alphaOnly(m), { bands: new Set([a.path]) }),
+    head = (path) => items.find((i) => i.key === `band:${path}`);
+  assert.ok(stopsOf(items).includes(`band:${a.path}`));
+  assert.ok(!stopsOf(items).includes(`band:${b.path}`));
+  assert.equal(head(a.path).tight, undefined);
+  assert.equal(head(b.path).tight, true);
+  // opening it again puts the cursor, at the same place in the list, on its first session
+  const at = stopsOf(items).indexOf(`band:${a.path}`),
+    open = stopsOf(listItems(alphaOnly(m)));
+  assert.equal(placeCursor(open, `band:${a.path}`, at).id, a.rows[0].id);
 });

@@ -4,7 +4,7 @@ import { readLabels, workDir } from "./labels.js";
 import { duration, hookSubs, sameApp, byParent, tree as subTree, kidStatus, subRow, subLines } from "./subagents.js";
 import { nextAttention } from "./order.js";
 import { visibleSessions, nebulaRow } from "./nebula-sessions.js";
-import { byName, onlyArchived, rowGroup } from "./arrange.js";
+import { byName, onlyArchived, rowGroup, starsFirst } from "./arrange.js";
 import { freshState } from "./attention.js";
 import { isLinked } from "./actions.js";
 import { parseSession, resumeHint } from "./resume.js";
@@ -137,6 +137,7 @@ const gitOf = (wt, path) => wt[norm(path)] ?? { ahead: 0, added: 0, deleted: 0 }
 // `ports` is { [terminal]: [port] }, the TCP ports each terminal's programs listen on (lib/ports.js).
 // `replies` is the shared "nebula.replies" map { [row id]: { key, line } }: a row that needs you or finished unseen
 // carries its line as `said`. A session named like its project takes its task as its title (lib/rowmeta.js stampTask).
+// `starred` is a Set of the worktree paths the user starred: a mark on the header; lib/arrange.js puts them first.
 // `nebula` is nebula's joined session list (lib/nebula-sessions.js) and `resumed` the
 // shared "nebula.resumed" map. Their rows follow the live ones in the band holding their
 // worktree, or land in Other with the stray terminals.
@@ -156,6 +157,7 @@ export function buildBoard({
   ports = {},
   replies = {},
   subsView = {},
+  starred = new Set(),
 }) {
   terminals = withSeen(terminals, agents);
   const where = tabLookup(agents, panes, spaces);
@@ -186,6 +188,7 @@ export function buildBoard({
           added: git.added,
           deleted: git.deleted,
           deletable: canDelete(r.root, b.branch ?? git.branch ?? null, b.path, git),
+          starred: starred.has(b.path),
           rows,
           onlyArchived: !showEmpty && onlyArchived(rows), // no header for it: its rows are in the Archived section
         };
@@ -219,8 +222,8 @@ export const bandParts = (b) => bandStats(b).map((p) => p.text);
 // Items are what a view draws, one per line: { key, type, ... }. Types: repo, band,
 // session (with its row), sub (nested under the session before it), divider, shelf (the greyed
 // "Archived" header at a project's end), vacant (the line under a band with no session,
-// which `p` and `d` act on), empty. Only repo, session and vacant can hold the cursor, and their
-// keys are the cursor's ids: a session's address, `repo:<root>` or `vacant:<path>`.
+// which `p` and `d` act on), empty. Only repo, session, vacant and a folded band can hold the cursor, and their
+// keys are the cursor's ids: a session's address, `repo:<root>`, `vacant:<path>` or `band:<path>`.
 const repoKey = (repo) => `repo:${repo.root}`;
 
 // A band folds by its path (`folded` is a Set of paths); the header stays and stands for
@@ -251,13 +254,24 @@ const rowItems = (row) => [
   })),
 ];
 
+// A worktree's name on its header: its branch without the kind before the first slash (feat/, fix/), since the end is what
+// tells two apart and a narrow board cuts it. Two that would read the same keep their whole names.
+const shortName = (label) => String(label ?? "").replace(/^[^/]+\/(?=.)/, "");
+export const bandName = (bands, label) => (bands.filter((b) => shortName(b.label) === shortName(label)).length > 1 ? label : shortName(label));
+
+// A header right under a folded one sits closer to it (`tight`): nothing is between them to part.
+const tighten = (items) =>
+  items.map((it, i) => (["band", "shelf"].includes(it.type) && items[i - 1]?.type === "band" && items[i - 1].folded ? { ...it, tight: true } : it));
+
 function bandItems(repo, folded) {
   return repo.bands
     .filter((b) => !b.onlyArchived)
     .flatMap((b) => {
       const rows = liveRows(b);
       return [
-        ...(b.label ? [{ key: `band:${b.path}`, type: "band", band: b, folded: folded.has(b.path) }] : []),
+        ...(b.label
+          ? [{ key: `band:${b.path}`, type: "band", band: b, name: bandName(repo.bands, b.label), folded: folded.has(b.path), root: repo.root }]
+          : []),
         ...(b.label && !rows.length && !folded.has(b.path) ? [{ key: `vacant:${b.path}`, type: "vacant", band: b, root: repo.root }] : []),
         ...(b.label && folded.has(b.path) ? [] : rows).flatMap(rowItems),
       ];
@@ -277,7 +291,7 @@ export function treeItems(model, folded, empty = "No repos yet", bands = new Set
   if (!model.repos.length) return [{ key: "empty", type: "empty", text: empty }];
   return model.repos.flatMap((repo) => [
     { key: repoKey(repo), type: "repo", repo, folded: folded.has(repo.root) },
-    ...(folded.has(repo.root) ? [] : [...bandItems(repo, bands), ...archivedItems(repo)]),
+    ...(folded.has(repo.root) ? [] : tighten([...bandItems(repo, bands), ...archivedItems(repo)])),
   ]);
 }
 
@@ -288,7 +302,7 @@ export function listItems(model, { all = false, empty = "No repos yet", bands = 
   const repo = model.repos[0];
   if (!repo) return [{ key: "empty", type: "empty", text: empty }];
   const shown = bandItems(repo, bands);
-  return [...(shown.length ? shown : [{ key: "empty", type: "empty", text: "No sessions" }]), ...archivedItems(repo)];
+  return tighten([...(shown.length ? shown : [{ key: "empty", type: "empty", text: "No sessions" }]), ...archivedItems(repo)]);
 }
 
 const columnsMemo = new WeakMap();
@@ -314,7 +328,7 @@ export function columnsModel(model) {
 // has sessions, else the first project with sessions, and the worktree to the first. On a project
 // tab (`scoped`) the model holds that project alone and the PROJECTS column is left out. Each
 // project and worktree carries the most urgent status of its sessions (exited sorts last), and
-// both columns are ordered by it, all-grey ones last.
+// both columns are ordered by it, all-grey ones last (starred worktrees before the rest).
 const URGENT = [...STATUS_ORDER, "exited"];
 export const rollup = (rows) => URGENT.find((s) => rows.some((r) => r.status === s)) ?? "exited";
 
@@ -331,9 +345,17 @@ export function projectColumns(model, sel = {}, rail = null, scoped = false) {
       repos.map((r) => ({ key: r.root, name: r.name, status: rollup(r.rows), count: r.rows.length })),
       model,
     ),
-    worktrees: byUrgency(
-      (repo?.bands ?? []).map((b) => ({ key: b.path, label: b.label || repo.name, status: rollup(b.rows), count: b.rows.length })),
-      model,
+    worktrees: starsFirst(
+      byUrgency(
+        (repo?.bands ?? []).map((b) => ({
+          key: b.path,
+          label: b.label || repo.name,
+          status: rollup(b.rows),
+          count: b.rows.length,
+          starred: Boolean(b.starred),
+        })),
+        model,
+      ),
     ),
     sessions: band?.rows ?? [],
     sel: { project: repo?.root ?? null, worktree: band?.path ?? null },
@@ -350,7 +372,9 @@ export const projectItems = (pc) => [
   ...pc.sessions.map((row) => ({ key: row.id, type: "session", row })),
 ];
 
-export const stopsOf = (items) => items.filter((i) => ["session", "repo", "project", "worktree", "vacant"].includes(i.type)).map((i) => i.key);
+// A folded band is a stop too: ← leaves the cursor on it and → opens it again.
+const STOPS = ["session", "repo", "project", "worktree", "vacant"];
+export const stopsOf = (items) => items.filter((i) => STOPS.includes(i.type) || (i.type === "band" && i.folded)).map((i) => i.key);
 
 export function placeCursor(stops, cursor, lastIndex = 0) {
   if (!stops.length) return { id: null, index: 0 };

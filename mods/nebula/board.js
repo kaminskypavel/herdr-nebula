@@ -98,6 +98,7 @@ import {
   unarchivedFlash,
   asleepFlash,
   awakeFlash,
+  starFlash,
   resumingFlash,
   NOTHING_WAITING,
   NOTHING_DONE,
@@ -124,7 +125,7 @@ import {
 import { trackStates, freshState, nudging, popping } from "./lib/attention.js";
 import { PORTS_SCRIPT, parsePorts, portUrl, portAt } from "./lib/ports.js";
 import { LIST_APPS, installedEditors, openIn, defaultOpen, ICON_SCRIPT, APP_ICONS, iconArgs, withIcons } from "./lib/editors.js";
-import { PORT_HIT } from "./views/row.js";
+import { PORT_HIT, STAR_HIT } from "./views/row.js";
 import { waitingRows, clearRows } from "./lib/waiting.js";
 import { upNext, readsDue, mergeReplies, MAX_READS } from "./lib/upnext.js";
 import { awayText } from "./lib/alerts.js";
@@ -225,6 +226,7 @@ export class Board {
     const ui = shared(BOARD_UI) ?? {};
     this.folded = new Set(ui.folded ?? load("tree.folded", []));
     this.bandsFolded = new Set(ui.bandsFolded ?? load("bands.folded", [])); // worktree band paths, in every view but Columns
+    this.starred = new Set(ui.starred ?? []); // the worktree paths the user starred
     this.showArchived = false;
     this.sort = cleanSort(ui.sort ?? load("sort", "status"));
     this.manualOrder = Array.isArray(ui.order) ? ui.order : []; // Manual sort: session ids in the order ⌥↑ ⌥↓ made
@@ -283,6 +285,7 @@ export class Board {
       this.drag = { id, x: e.position?.x ?? 0, y: e.position?.y ?? 0, moved: false };
     };
     this.dropOn = (key, cx) => this.dropSession(key, cx);
+    this.star = (path, c) => this.toggleStar(path, c);
     this.openPort = (port, c) => this.openUrl(portUrl(port), c);
     this.items = [];
     this.stops = [];
@@ -857,7 +860,14 @@ export class Board {
   saveUi() {
     const live = new Set((this.base?.repos ?? []).flatMap((r) => r.rows.map((x) => x.id)));
     if (live.size) this.manualOrder = this.manualOrder.filter((id) => live.has(id)); // gone sessions leave the order
-    const ui = { folded: [...this.folded], bandsFolded: [...this.bandsFolded], sort: this.sort, colMode: this.colMode, order: this.manualOrder };
+    const ui = {
+      folded: [...this.folded],
+      bandsFolded: [...this.bandsFolded],
+      starred: [...this.starred],
+      sort: this.sort,
+      colMode: this.colMode,
+      order: this.manualOrder,
+    };
     this.uiKey = JSON.stringify(ui);
     setShared(BOARD_UI, ui);
   }
@@ -869,6 +879,7 @@ export class Board {
     this.uiKey = JSON.stringify(ui);
     this.folded = new Set(ui.folded ?? []);
     this.bandsFolded = new Set(ui.bandsFolded ?? []);
+    this.starred = new Set(ui.starred ?? []);
     this.sort = cleanSort(ui.sort ?? this.sort);
     if (Array.isArray(ui.order)) this.manualOrder = ui.order;
     this.colMode = ui.colMode === "projects" ? "projects" : "status";
@@ -957,6 +968,26 @@ export class Board {
   toggleBand(path) {
     if (!this.bandsFolded.delete(path)) this.bandsFolded.add(path);
     this.persistBands();
+  }
+  // Stars a worktree or takes the star off: the user's own mark, which also puts it on top; from its header's star, * on any of its rows, or its menu.
+  toggleStar(path, cx) {
+    const band = path && this.all.repos.flatMap((r) => r.bands).find((b) => b.path === path);
+    if (!band) return;
+    const on = !this.starred.delete(path);
+    if (on) this.starred.add(path);
+    this.saveUi();
+    this.say(starFlash(band.label, on), undefined, cx);
+  }
+  // ← on a row folds its worktree and leaves the cursor on the header; → there opens it, on its first row. Nothing where no
+  // header shows (Columns, sessions in no worktree), for an archived row (it sits under Archived) or in a filter (it shows every match).
+  foldRow(item, fold, cx) {
+    const key = `band:${(item.band ?? whereIs(this.model, item.key)?.band)?.path}`,
+      head = this.byKey.get(key);
+    if (!head || item.row?.archived || this.filter || head.folded === fold) return;
+    this.toggleBand(head.band.path);
+    if (!fold) return; // the header stops being a stop, and the next draw puts the cursor on what took its place: the first row
+    this.cursor = key;
+    this.reveal(cx, key);
   }
   unfold(root) {
     if (this.folded.delete(root)) this.persistFolds();
@@ -1296,7 +1327,8 @@ export class Board {
     else if (item.type === "repo") {
       this.place(item.key);
       if (!dbl) this.toggle(item.repo.root);
-    } else if (item.type === "band" && this.onArrow()) this.toggleBand(item.band.path);
+    } else if (item.type === "band" && this.onStar()) this.toggleStar(item.band.path, cx);
+    else if (item.type === "band" && this.onArrow()) this.toggleBand(item.band.path);
     cx.notify();
   }
 
@@ -1308,6 +1340,11 @@ export class Board {
     const down = this.listDown;
     if (!down || Date.now() - down.at > 1500 || typeof down.fromLeft !== "number") return false;
     return down.fromLeft <= ARROW_HIT + (this.tab === ALL ? 24 : 10); // the header's indent (drawItem): 24 on All, else 10
+  }
+  // The star at the header's right end, found the same way (Cards draws it with a click of its own).
+  onStar() {
+    const down = this.listDown;
+    return viewOf(this.view).virtual && down && Date.now() - down.at <= 1500 && down.fromRight <= STAR_HIT;
   }
 
   // The project (and checkout) the user is looking at, for the new session box to preselect:
@@ -1323,7 +1360,7 @@ export class Board {
     } else {
       const item = this.byKey.get(this.cursor);
       if (item?.type === "repo") root = real(item.repo.root);
-      else if (item?.type === "vacant") {
+      else if (item?.type === "vacant" || item?.type === "band") {
         root = real(item.root);
         checkout = item.band.path;
       } else if (item?.type === "session") {
@@ -1375,7 +1412,7 @@ export class Board {
     const at = this.bandAt(path);
     if (!at) return;
     const sessions = worktreeSessions(at.band, panes()).length,
-      list = worktreeActions({ editors: this.editors, editor: shared(SETTINGS)?.editor, deletable: at.band.deletable, sessions });
+      list = worktreeActions({ editors: this.editors, editor: shared(SETTINGS)?.editor, deletable: at.band.deletable, sessions, starred: at.band.starred });
     const height = 10 + list.length * 31 + list.filter((a) => a.sep).length * 9;
     openOverlay({
       mod: "nebula-box",
@@ -1383,7 +1420,7 @@ export class Board {
       at: "pointer",
       width: 300,
       height,
-      props: { role: "menu", kind: "worktree", id: `band:${path}`, editors: this.editors, deletable: at.band.deletable, sessions },
+      props: { role: "menu", kind: "worktree", id: `band:${path}`, editors: this.editors, deletable: at.band.deletable, sessions, starred: at.band.starred },
     });
     cx?.notify();
   }
@@ -1392,6 +1429,7 @@ export class Board {
   worktreeAct(path, action, cx) {
     if (action === "folder") this.openFolder(defaultOpen(shared(SETTINGS)?.editor, this.editors, path), cx);
     else if (action.startsWith("editor:")) this.openFolder(openIn(action.slice(7), path), cx);
+    else if (action === "star") this.toggleStar(path, cx);
     else if (action === "terminal") this.openTerminal(path, cx);
     else if (action === "removeWorktree" || action === "delete") this.removeWorktree(path);
   }
@@ -1707,6 +1745,9 @@ export class Board {
     else if (k === "enter") {
       if (item?.type === "session") this.show(item.row, cx);
       else if (item?.type === "repo") this.toggle(item.repo.root);
+      else if (item?.type === "band") this.foldRow(item, false, cx);
+    } else if ((k === "left" || k === "right") && ["session", "vacant", "band"].includes(item?.type)) {
+      this.foldRow(item, k === "left", cx);
     } else if ((k === "left" || k === "right") && item?.type === "repo") {
       if (k === "left") {
         this.folded.add(item.repo.root);
@@ -1740,6 +1781,9 @@ export class Board {
       if (this.canFoldAll()) this.foldAll(k === "-");
     } else if (k === "s") {
       if (item?.type === "session") this.pinRow(item.row);
+    } else if (k === "*" || (k === "8" && m.shift)) {
+      this.toggleStar(item?.worktree?.key ?? (item?.band ?? whereIs(this.model, item?.key)?.band)?.path, cx);
+      this.reveal(cx, this.cursor); // it moved: starred worktrees sit on top
     } else if (k === "v") {
       this.setView(cycleOf(VIEW_IDS, this.view, 1), cx);
     } else if (k === "?" || (k === "/" && m.shift)) box(HELP_SIZE.width, HELP_SIZE.height, { role: "help" });
@@ -1778,6 +1822,7 @@ export class Board {
       ports: this.ports,
       replies: shared(REPLIES) ?? {},
       subsView: this.subsView,
+      starred: this.starred,
     };
   }
 
@@ -2304,7 +2349,7 @@ export class Board {
     else {
       const pairs = hintPairs(ctx, {
         preview: this.config().preview,
-        deletable: item?.type === "vacant" && Boolean(item.band.deletable),
+        deletable: ["vacant", "band"].includes(item?.type) && Boolean(item.band.deletable),
       });
       body = text(t.muted, hintLine(pairs, label));
     }

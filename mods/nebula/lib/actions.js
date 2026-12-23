@@ -92,13 +92,14 @@ export function worktreeOffer(model, id) {
 // The worktree an empty band's `d` removes, or null when the board may not offer it: the band
 // has a session (use that session's delete) or buildBoard marked it undeletable (no branch to
 // name to `wt remove`, not a linked worktree, the repo's own checkout, the default branch).
-// A worktree header's right-click menu: open its folder (the editor picked in Settings, and Finder), then Remove
+// A worktree header's right-click menu: star it (the user's own mark), open its folder (the editor picked in Settings, and Finder), then Remove
 // worktree for a linked one (the repo's own checkout and the default branch stay), naming the sessions it would end.
 /**
- * @param {{ editors?: any, editor?: string, deletable?: boolean, sessions?: number }} o
- * @returns {{ id: string, label: string, key: string, icon?: string, danger?: boolean, sep?: boolean }[]}
+ * @param {{ editors?: any, editor?: string, deletable?: boolean, sessions?: number, starred?: boolean }} o
+ * @returns {{ id: string, label: string, key: string, icon?: string, danger?: boolean, sep?: boolean, active?: boolean }[]}
  */
-export const worktreeActions = ({ editors, editor, deletable, sessions = 0 }) => [
+export const worktreeActions = ({ editors, editor, deletable, sessions = 0, starred = false }) => [
+  { id: "star", label: starred ? "Unstar" : "Star", key: "*", active: starred, icon: `mods/nebula/icons/star${starred ? "-filled" : ""}.svg` },
   ...editorItems(editors, editor).map((it) => ({ ...it, key: "" })),
   { id: "terminal", label: "Open terminal", key: "", icon: "mods/nebula/icons/square-terminal.svg" },
   ...(deletable

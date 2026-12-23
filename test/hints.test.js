@@ -17,6 +17,7 @@ test("the place is named from the focus, the filter and the cursor", () => {
   assert.equal(hintContext({ ...base, item: session({ exited: true, session: "claude:abc123" }) }), "exited");
   assert.equal(hintContext({ ...base, item: { type: "vacant", band: {} } }), "vacant");
   assert.equal(hintContext({ ...base, item: { type: "repo" } }), "repo");
+  assert.equal(hintContext({ ...base, item: { type: "band", band: {} } }), "band");
   assert.equal(hintContext({ ...base, item: undefined }), "empty");
 });
 
@@ -35,6 +36,7 @@ test("a row says what Enter does, and that Esc hands the keys back; four hints a
 test("an empty worktree offers a new session, and delete only where the board may remove it", () => {
   assert.equal(hintLine(hintPairs("vacant", { deletable: true }), mac), "⌘K new session · d delete worktree · / jump · ? more");
   assert.equal(hintLine(hintPairs("vacant"), mac), "⌘K new session · / jump · ? more");
+  assert.equal(hintLine(hintPairs("band", { deletable: true }), mac), "→ open · ⌘K new session · d delete worktree · / jump · ? more");
 });
 
 test("the filter says how to leave it", () => {

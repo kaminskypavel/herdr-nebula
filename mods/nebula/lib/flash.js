@@ -23,6 +23,7 @@ export const archivedFlash = (title) => `Archived '${short(title)}' · u undo`; 
 export const unarchivedFlash = (title) => `Unarchived '${short(title)}'`;
 export const asleepFlash = (title) => `Asleep: ${short(title)}`;
 export const awakeFlash = (title, on) => (on ? `Kept awake: ${short(title)}` : `Sleeps when idle: ${short(title)}`);
+export const starFlash = (name, on) => (on ? `Starred ${short(name)}` : `Unstarred ${short(name)}`);
 export const resumingFlash = (title) => `Resuming ${short(title)}`;
 export const startedFlash = (project, branch) => `Started in ${[project, branch].filter(Boolean).join(" / ")}`;
 

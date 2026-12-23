@@ -22,6 +22,6 @@ export const GOTO = "nebula.goto"; // { id, n } the jump palette's pick: the boa
 export const PICK = "nebula.pick"; // { root, n } a project picked in a dialog: the icon bar switches to it (rail.js pick)
 export const CLEARED = "nebula.cleared"; // { [row id]: clearKey } rows cleared with e on the board (lib/waiting.js)
 export const REPLIES = "nebula.replies"; // { [row id]: { key, line } } the line an agent last said, read by the board (lib/reply.js)
-export const BOARD_UI = "nebula.boardUi"; // { folded, bandsFolded, sort, colMode } the board's folds, sort and Columns mode, shared by every window
+export const BOARD_UI = "nebula.boardUi"; // { folded, bandsFolded, starred, sort, colMode } the board's folds, starred worktrees, sort and Columns mode, shared by every window
 export const BACK = "nebula.back"; // { at, away } set by the icon bar when you come back to Herdr: the board opens the Up next stack
 export const RECENT_TOASTS = "nebula.recentToasts"; // { [title|body]: ms } alerts this window showed, so a second copy (Herdr's own and a relayed one) is dropped

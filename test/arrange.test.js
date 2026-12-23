@@ -246,3 +246,31 @@ test("Manual: rows follow the saved order; moveRow swaps inside a group only", (
   assert.equal(moveRow(order, arrange(model, { sort: "manual", order }), "z", -1), null);
   assert.equal(moveRow(order, arrange(model, { sort: "manual", order }), "b", -1), null);
 });
+
+test("starred worktrees come first in every sort, each half in that sort's order, in Columns too", () => {
+  const starred = (b) => ({ ...b, starred: true });
+  const m = {
+    repos: [
+      repo("/a", "a", [
+        band("/a", "main", [row("1", "one", "needs")]),
+        starred(band("/a-x", "x", [row("2", "two", "seen")])),
+        band("/a-c", "c", [row("3", "three", "working")]),
+        starred(band("/a-b", "b", [row("4", "four", "needs")])),
+      ]),
+    ],
+  };
+  const labels = (sort) => arrange(m, { sort }).repos[0].bands.map((b) => b.label);
+  assert.deepEqual(labels("status"), ["b", "x", "main", "c"], "a star goes before a needs-you worktree without one");
+  assert.deepEqual(labels("name"), ["b", "x", "c", "main"]);
+  assert.deepEqual(labels("manual"), ["x", "b", "main", "c"]);
+  assert.deepEqual(
+    arrange(m, { sort: "manual" }).repos[0].rows.map((r) => r.id),
+    ["2", "4", "1", "3"],
+    "the sessions follow, so stepping through agents does too",
+  );
+  const pc = projectColumns(arrange(m, { sort: "status" }), { project: "/a" });
+  assert.deepEqual(
+    pc.worktrees.map((w) => w.label),
+    ["b", "x", "main", "c"],
+  );
+});

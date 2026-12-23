@@ -36,12 +36,16 @@ export const onlyArchived = (rows) => rows.length > 0 && rows.every((r) => r.arc
 // 0 for a band holding a live session that needs you, else 1: Array.prototype.sort is stable, so equal bands keep their order.
 const needsFirst = (band) => (band.rows.some((r) => r.status === "needs" && !r.archived && r.kind !== "nebula") ? 0 : 1);
 
+// Starred worktrees on top, whatever the sort; each half keeps the order it came in.
+export const starsFirst = (bands) => [...bands].sort((a, b) => Number(Boolean(b.starred)) - Number(Boolean(a.starred)));
+
 // Filter: a project whose name matches keeps everything. Otherwise a session stays when
 // its title, or its worktree's label or branch, matches; bands and projects left empty hide,
 // except an empty band whose own label or branch matches (it is what was looked for).
 // Sort "status": sessions as buildBoard ordered them (needs you ... grey last), projects by
 // their most urgent status, and inside a project the worktrees with a session that needs you first
 // (otherwise in the order they came). Sort "name": projects, worktrees and sessions alphabetical.
+// Every sort: a project's starred worktrees come first (starsFirst).
 export function arrange(model, { filter = "", sort = "status", order = [] } = {}) {
   const q = fold(filter).trim(),
     has = (s) => fold(s).includes(q),
@@ -67,6 +71,7 @@ export function arrange(model, { filter = "", sort = "status", order = [] } = {}
     if (q && !whole && !bands.length) continue;
     if (sort === "name") bands = [...bands].sort(byName((b) => b.label));
     else if (sort === "status") bands = [...bands].sort((a, b) => needsFirst(a) - needsFirst(b));
+    bands = starsFirst(bands);
     const rows = bands.flatMap((b) => b.rows);
     repos.push({ ...repo, bands, rows, counts: tally(rows.map((r) => r.status)) });
   }

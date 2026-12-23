@@ -28,7 +28,13 @@ export class Menu {
     const p = props() ?? {};
     if (this.sub === "move") return continueItems(p.continueTo ?? []);
     if (p.kind === "worktree")
-      return worktreeActions({ editors: p.editors ?? null, editor: shared(SETTINGS)?.editor, deletable: Boolean(p.deletable), sessions: p.sessions ?? 0 });
+      return worktreeActions({
+        editors: p.editors ?? null,
+        editor: shared(SETTINGS)?.editor,
+        deletable: Boolean(p.deletable),
+        sessions: p.sessions ?? 0,
+        starred: Boolean(p.starred),
+      });
     return actionsFor(
       {
         kind: p.kind,

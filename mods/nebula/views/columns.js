@@ -1,7 +1,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { columnsModel, projectItems } from "../lib/viewmodel.js";
-import { ball, rowDot, awakeIcon, badge, breathing, entering, metaLine, nudged, portLinks, title, ageColor } from "./row.js";
+import { ball, rowDot, awakeIcon, starIcon, badge, breathing, entering, metaLine, nudged, portLinks, title, ageColor } from "./row.js";
 import { rowLook } from "../lib/rowstyle.js";
 import { fs } from "../lib/scale.js";
 
@@ -134,7 +134,7 @@ function statusBody(b, t) {
 }
 
 // A project or a worktree: status ball (its most urgent session), name, session count.
-function navRow(id, key, name, status, count, selected, focused, t, click, menu = null, drop = null) {
+function navRow(id, key, name, status, count, selected, focused, t, click, menu = null, drop = null, starred = false) {
   return h_flex()
     .id(id)
     .flex_none()
@@ -152,6 +152,7 @@ function navRow(id, key, name, status, count, selected, focused, t, click, menu 
     .when(Boolean(drop), (el) => el.on_mouse_up("left", (_e, cx) => drop(key, cx)))
     .child(ball(status, t))
     .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(name))
+    .when(starred, (el) => el.child(starIcon(true, t)))
     .child(div().flex_none().text_size(fs(11)).text_color(t.muted).child(String(count)));
 }
 
@@ -264,7 +265,7 @@ function projectsBody(b, t) {
           1 - at,
           "WORKTREES",
           pc.worktrees.map((w) =>
-            navRow(`wt-${w.key}`, `wt:${w.key}`, w.label, w.status, w.count, w.key === sel.worktree, col === 1, t, b.click, b.menu, b.dropOn),
+            navRow(`wt-${w.key}`, `wt:${w.key}`, w.label, w.status, w.count, w.key === sel.worktree, col === 1, t, b.click, b.menu, b.dropOn, w.starred),
           ),
           "No sessions",
           col === 1,

@@ -33,6 +33,7 @@ export function hintContext({ has, filtering, item, pc, col }) {
   }
   if (item?.type === "vacant") return "vacant";
   if (item?.type === "repo") return "repo";
+  if (item?.type === "band") return "band";
   return "empty";
 }
 
@@ -91,6 +92,8 @@ export function hintPairs(ctx, { preview = false, deletable = false, waiting = f
       return more([["↩", enter], ...clear, ["Esc", "to terminal"], ["r", "rename"], ["a", "archive"], ["d", "delete"], ["/", "jump"]]);
     case "vacant":
       return more([[NEW, "new session"], ...(deletable ? [["d", "delete worktree"]] : []), ["/", "jump"]]);
+    case "band":
+      return more([["→", "open"], [NEW, "new session"], ...(deletable ? [["d", "delete worktree"]] : []), ["/", "jump"]]);
     case "repo":
       return more([["↩", "fold"], ...clear, [NEW, "new session"], ["/", "jump"]]);
     default:
