@@ -33,11 +33,11 @@ export const BREATHE = { from: 0.45, to: 1, period: 1200 };
 export const SPRING = { response: 300, damping: 1 };
 export const POP = 12;
 
-// The icon bar's accent marker: a tab button is 42 px, 4 px apart; a short line (1 px, 2 px above and below)
+// The icon bar's accent marker: a tab button is 42 px, 4 px apart; a thick line (3 px, 5 px above and below)
 // separates the pinned tabs from the rest. The marker is 16 px tall, centered on its button.
 const TAB = 42,
   TAB_GAP = 4,
-  DIVIDER = 5,
+  DIVIDER = 13,
   MARK_H = 16;
 
 /**

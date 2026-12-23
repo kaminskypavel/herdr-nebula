@@ -72,7 +72,7 @@ test("springs settle in about 300 ms without wobble", () => {
 test("the marker sits at each tab's middle, 46 px apart, with the pinned divider between", () => {
   assert.deepEqual(markerTops([]), []);
   assert.deepEqual(markerTops([{ pinned: false }, { pinned: false }, { pinned: false }]), [13, 59, 105]);
-  assert.deepEqual(markerTops([{ pinned: true }, { pinned: true }, { pinned: false }, { pinned: false }]), [13, 59, 114, 160]);
+  assert.deepEqual(markerTops([{ pinned: true }, { pinned: true }, { pinned: false }, { pinned: false }]), [13, 59, 122, 168]);
   assert.deepEqual(markerTops([{ pinned: true }, { pinned: true }]), [13, 59], "all pinned: no divider");
   assert.deepEqual(markerTops([{ pinned: false }, { pinned: true }]), [13, 59], "a divider only after the last pin");
 });
@@ -84,7 +84,7 @@ test("lifted tabs are drawn on top in their places, and the pins' divider follow
     { root: "a", pinned: false },
     { root: "b", pinned: false },
   ];
-  assert.deepEqual(tabPlaces(items), { tops: [0, 46, 101, 147], line: 92 });
+  assert.deepEqual(tabPlaces(items), { tops: [0, 46, 109, 155], line: 92 });
   assert.deepEqual(
     tabPlaces(
       items,
@@ -93,7 +93,7 @@ test("lifted tabs are drawn on top in their places, and the pins' divider follow
         ["b", 1],
       ]),
     ),
-    { tops: [92, 0, 147, 46], line: 138 },
+    { tops: [92, 0, 155, 46], line: 138 },
     "p2, b, p1, the divider, a",
   );
   assert.deepEqual(
@@ -130,7 +130,7 @@ test("lifted tabs are drawn on top in their places, and the pins' divider follow
     null,
     "only pins left below: no divider",
   );
-  assert.deepEqual(markerTops(items, new Map([["b", 0]])), [59, 105, 160, 13], "the marker goes with its tab");
+  assert.deepEqual(markerTops(items, new Map([["b", 0]])), [59, 105, 168, 13], "the marker goes with its tab");
 });
 
 test("a row first seen enters: drawn at its start, then at rest, then forgotten", () => {

@@ -1001,7 +1001,7 @@ export class Rail {
     return this.drag?.moved ? new Map() : this.lifted;
   }
 
-  // The project tabs: pinned ones first, each with a pin on its corner, and a short line under them
+  // The project tabs: pinned ones first, each with a pin on its corner, and a thick white line (the theme's text color) under them
   // when unpinned ones follow. They stay in that order here; the busy ones (up) are drawn that far from their own place,
   // and with the busySlide setting a spring slides them there and back.
   pinTray(t, tabs, selected) {
@@ -1016,10 +1016,11 @@ export class Rail {
         div()
           .id("rail-pins-line")
           .flex_none()
-          .w(24)
-          .h(1)
-          .my(2)
-          .bg(t.border)
+          .w(ICON)
+          .h(3)
+          .my(5) // with the height: DIVIDER in lib/motion.js
+          .rounded_full()
+          .bg(t.foreground)
           .opacity(now.line === null ? 0 : 1); // every pin, or every other project, is on top: nothing to part
       return last ? [tab, slide(line(), (now.line ?? own.line) - own.line)] : [tab];
     });
