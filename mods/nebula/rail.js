@@ -48,7 +48,7 @@ import { mergeSettings } from "./lib/settings.js";
 import { generalFolder, generalStep } from "./lib/general.js";
 import { groupSessions } from "./lib/projects.js";
 import { flatten } from "./lib/order.js";
-import { statusOf, withSeen, sessionsIn, atPrompt } from "./lib/status.js";
+import { statusOf, withSeen, atPrompt } from "./lib/status.js";
 import { step, findNode, FOLDED, TERMINAL, BOARD } from "./lib/focus.js";
 import { STORE, projectList, reposWith, rootsKey, listCheckouts, jumpTarget } from "./lib/repos.js";
 import { pickerHeight, summarize, currentOpen, closedNeeding } from "./lib/open.js";
@@ -543,14 +543,8 @@ export class Rail {
   // dialogs has the keys ⌘W closes that dialog (keys/nebula.keys.json, "mod:nebula-box"): without its own binding a second
   // ⌘W could reach Herdr's global one, tab.close, which ends the tab under the dialog without asking.
   closeTab() {
-    const f = focused();
-    if (!f?.tab) return;
-    const sessions = sessionsIn(terminals(), f.tab);
-    const name =
-      spaces()
-        .flatMap((s) => s.tabs ?? [])
-        .find((t) => t.id === f.tab)?.name ?? "";
-    openOverlay({ mod: "nebula-box", kind: "dialog", modal: true, width: 460, height: 170, props: { role: "close-tab", tab: f.tab, name, sessions } });
+    const tab = focused()?.tab;
+    if (tab) openOverlay({ mod: "nebula-box", kind: "dialog", modal: true, width: 460, height: 170, props: { role: "close-tab", tab } });
   }
 
   // ⌘⇧T while a terminal has the keys: ask, then open a shell in that terminal's folder (nebula-box terminal.js).

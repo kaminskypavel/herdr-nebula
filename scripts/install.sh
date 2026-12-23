@@ -6,7 +6,8 @@
 #   gpui-kit.d.ts Herdr writes into mod folders (and keeping mods/nebula/.icons, the cache of project icons)
 # - mods/nebula-menu (the terminal right-click menu) -> <target>/mods, the same way
 # - mods/nebula/lib -> <target>/mods/nebula-box/lib and nebula-menu/lib (a mod cannot import another folder)
-# - layouts/nebula.json -> <target>/layouts
+# - layouts/nebula.json -> <target>/layouts, and mods/nebula-tabs: Herdr's own tab bar, except that a tab's × asks
+#   before it closes (scripts/tab-bar.mjs)
 # - keys/nebula.keys.json merged into <target>/keys.json: bindings you have stay as they
 #   are, in the same order; only missing ones are added (a backup is kept when it changes)
 # - Herdr's own toast and confirm mods back, where an older herdr-nebula replaced them: Herdr restores its
@@ -43,7 +44,7 @@ for m in toast confirm; do
   fi
   if [ -f "$target/mods/$m-edited/main.js" ] && grep -q "herdr-nebula" "$target/mods/$m-edited/main.js"; then rm -rf "$target/mods/$m-edited"; fi
 done
-cmp -s "$repo/layouts/nebula.json" "$target/layouts/nebula.json" || cp "$repo/layouts/nebula.json" "$target/layouts/nebula.json"
+node "$repo/scripts/tab-bar.mjs" "$target"
 
 node - "$repo/keys/nebula.keys.json" "$target/keys.json" <<'JS'
 const fs = require("fs");
@@ -77,6 +78,7 @@ herdr-app check "$target/mods/nebula"
 herdr-app check "$target/mods/nebula-box"
 herdr-app check "$target/mods/nebula-menu"
 herdr-app check "$target/mods/nebula-toast"
+if [ -d "$target/mods/nebula-tabs" ]; then herdr-app check "$target/mods/nebula-tabs"; fi
 if [ "$target" = "$HOME/.config/herdr-app" ]; then
   mkdir -p "$HOME/.local/bin"
   ln -sfn "$repo/bin/herdr-nebula.mjs" "$HOME/.local/bin/herdr-nebula"

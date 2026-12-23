@@ -1,12 +1,12 @@
-// CloseTab asks before ⌘W closes a tab (role "close-tab"; props: { tab, name, sessions }; sessions: how many it holds,
-// running, asleep or stopped, 0 for a plain terminal). Herdr itself only asks before closing a workspace's last tab, and
+// CloseTab asks before ⌘W or a tab's × (scripts/tab-bar.mjs) closes a tab (role "close-tab"; props: { tab }). Herdr itself only asks before closing a workspace's last tab, and
 // closing a tab ends what runs in it. Enter closes it, Esc (or ⌘W again) keeps it, and A archives a session instead
 // (kept, out of the way).
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, theme, run } from "herdr";
+import { props, closeOverlay, theme, run, spaces, terminals } from "herdr";
 import { button, dialogTitle, escapeKey } from "./ui.js";
 import { fs } from "./lib/scale.js";
+import { sessionsIn } from "./lib/status.js";
 
 export class CloseTab {
   init(cx) {
@@ -25,7 +25,10 @@ export class CloseTab {
   render() {
     const t = theme(),
       p = props() ?? {},
-      n = Number(p.sessions) || 0;
+      n = sessionsIn(terminals(), p.tab), // 0 for a plain terminal
+      name = spaces()
+        .flatMap((s) => s.tabs ?? [])
+        .find((x) => x.id === p.tab)?.name;
     return v_flex()
       .id("close-tab")
       .track_focus(this.handle)
@@ -41,7 +44,7 @@ export class CloseTab {
       .gap(14)
       .bg(t.popover)
       .text_color(t.foreground)
-      .child(dialogTitle(t, `Close ${p.name || "this tab"}?`))
+      .child(dialogTitle(t, `Close ${name || "this tab"}?`))
       .child(
         div()
           .text_size(fs(12))
