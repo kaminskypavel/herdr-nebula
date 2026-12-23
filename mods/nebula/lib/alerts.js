@@ -38,6 +38,38 @@ export function trackArrivals(prev, rows, cleared) {
   return { state, arrived };
 }
 
+/** The check's opacity on a project whose finish you have seen: still there for RING_MS, but quiet. */
+export const SEEN_RING = 0.4;
+
+/**
+ * A project's alerts with that dim check added, for one drawn on top (the busyFirst setting) because an agent there
+ * finished at `finishedAt`: it says why the icon is up there. Not while an agent there works: its star says it already,
+ * and a check beside it read as "all done". An unseen finish keeps its own bright check either way.
+ */
+export const withSeenFinish = (alerts, working, finishedAt, now) =>
+  !working && !alerts.ring && finishedAt && now - finishedAt < RING_MS ? { ...alerts, ring: SEEN_RING } : alerts;
+
+/**
+ * When each project last had an agent finish, whether you have seen it or not: a row at work at the last call that is
+ * done now. `prev` is the last call's state (null the first time). -> { working: Set of row ids, at: { [root]: ms } }.
+ */
+export function trackFinishes(prev, repos, now) {
+  const working = new Set(),
+    at = { ...prev?.at };
+  for (const repo of repos)
+    for (const r of repo.rows) {
+      if (r.status === "working") working.add(r.id);
+      else if (prev?.working.has(r.id) && (r.status === "unseen" || r.status === "seen")) at[repo.root] = now;
+    }
+  return { working, at };
+}
+
+/** Since when a project is busy, for the order among the busy ones: its latest start, else its latest question, else its latest finish. */
+export function busySince(rows, finishedAt = 0) {
+  const latest = (status) => Math.max(0, ...rows.filter((r) => r.status === status && !r.archived).map((r) => r.stateSince || 0));
+  return latest("working") || latest("needs") || Math.max(latest("unseen"), finishedAt);
+}
+
 // The welcome-back card lists at most this many rows (the dialog's height is fitted to them).
 export const AWAY_MAX = 8;
 

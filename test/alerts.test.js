@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projectAlerts, ringOpacity, trackArrivals, awayItems, awayText, AWAY_MAX } from "../mods/nebula/lib/alerts.js";
+import {
+  projectAlerts,
+  ringOpacity,
+  trackArrivals,
+  trackFinishes,
+  withSeenFinish,
+  busySince,
+  SEEN_RING,
+  awayItems,
+  awayText,
+  AWAY_MAX,
+} from "../mods/nebula/lib/alerts.js";
 import { clearKey, RING_MS, waitingRows } from "../mods/nebula/lib/waiting.js";
 import { hopping, HOP_MS } from "../mods/nebula/lib/motion.js";
 
@@ -97,4 +108,36 @@ test("a finish rings only if it came after you last had its project in front", a
   assert.ok(projectAlerts([r], {}, 2000, 0).ring > 0);
   assert.equal(projectAlerts([r], {}, 2000, 1500).ring, 0, "visited after it finished: no check");
   assert.ok(projectAlerts([r], {}, 2000, 500).ring > 0, "visited before it finished: still a check");
+});
+
+test("a project's finish is noted when an agent stops working, seen or not, and not for one that needs you or sleeps", () => {
+  const repo = (root, ...rows) => ({ root, rows: rows.map(([id, status]) => ({ id, status })) });
+  let st = trackFinishes(
+    null,
+    [repo("/a", ["1", "working"], ["2", "seen"]), repo("/b", ["3", "working"]), repo("/c", ["4", "working"], ["5", "working"])],
+    100,
+  );
+  assert.deepEqual(st.at, {}, "the first look decides nothing");
+  st = trackFinishes(st, [repo("/a", ["1", "seen"], ["2", "seen"]), repo("/b", ["3", "unseen"]), repo("/c", ["4", "needs"], ["5", "exited"])], 200);
+  assert.deepEqual(st.at, { "/a": 200, "/b": 200 }, "watched (seen) and unwatched finishes both count");
+  st = trackFinishes(st, [repo("/a", ["1", "seen"], ["2", "seen"]), repo("/b", ["3", "seen"])], 300);
+  assert.deepEqual(st.at, { "/a": 200, "/b": 200 }, "looking at it later does not make it a new finish");
+});
+
+test("a finish you have seen shows a dim check for ten minutes, but not beside a working agent's star", () => {
+  const none = { needs: 0, ring: 0 },
+    at = 1000;
+  assert.equal(withSeenFinish(none, 0, at, at + 1).ring, SEEN_RING);
+  assert.equal(withSeenFinish(none, 1, at, at + 1).ring, 0, "one finished, another works: the star alone");
+  assert.equal(withSeenFinish({ needs: 0, ring: 1 }, 1, at, at + 1).ring, 1, "a finish not seen yet keeps its bright check");
+  assert.equal(withSeenFinish(none, 0, at, at + RING_MS).ring, 0);
+  assert.equal(withSeenFinish(none, 0, undefined, 5).ring, 0, "no finish noted");
+});
+
+test("a busy project counts from its latest start, else its latest question, else its latest finish", () => {
+  const r = (status, stateSince, extra = {}) => ({ status, stateSince, ...extra });
+  assert.equal(busySince([r("working", 5), r("working", 9), r("unseen", 50)]), 9);
+  assert.equal(busySince([r("needs", 7), r("unseen", 50)], 60), 7);
+  assert.equal(busySince([r("unseen", 50), r("seen", 70)], 60), 60, "looking at a finish later is not a newer one");
+  assert.equal(busySince([r("working", 9, { archived: true })]), 0);
 });

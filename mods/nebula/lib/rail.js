@@ -28,10 +28,24 @@ export function railTabs({ summary, open, selected, pinned = [] }) {
       needs: by.get(root).needs ?? 0,
       ring: by.get(root).ring ?? 0,
       working: by.get(root).working ?? 0,
+      since: by.get(root).since ?? 0,
       on: root === tab,
       pinned: pins.includes(root),
     }));
   return { all: tab === ALL, items };
+}
+
+// The busy projects on top (the busyFirst setting), in the order the user asked for: agents at work, then one that needs
+// you, then a finish (its check, dim once seen: lib/alerts.js withSeenFinish), then the rest; in each group the newest
+// first (`since`, lib/alerts.js busySince), so the project you just prompted leads. -> Map root -> its place from 0, the
+// rest left out. Every one of them wears its mark, so the icon says why it is up there. Only where they are drawn
+// changes: the ⌘ digits, the pins and a drag keep the user's own order. `was` is the last answer, kept while `still`
+// (the pointer is on the bar), so no icon moves away from a click.
+const tierOf = (p) => (p.working > 0 ? 0 : p.needs > 0 ? 1 : p.ring > 0 ? 2 : null);
+export function liftBusy(items, was = new Map(), still = false) {
+  if (still) return was;
+  const up = items.map((p) => ({ root: p.root, tier: tierOf(p), since: p.since ?? 0 })).filter((p) => p.tier !== null);
+  return new Map(up.sort((a, b) => a.tier - b.tier || b.since - a.since).map((p, i) => [p.root, i]));
 }
 
 // The pin list after the project menu's Pin or Unpin on `root`: a new pin goes last among the pins.

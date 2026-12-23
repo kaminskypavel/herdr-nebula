@@ -10,6 +10,7 @@ import {
   SPRING,
   POP,
   markerTops,
+  tabPlaces,
   trackEntering,
   enterPhase,
   hudPhase,
@@ -53,8 +54,8 @@ test("animate applies an animation unless motion is reduced", () => {
   assert.equal(reduced(), false, "anything but true is motion on");
 });
 
-test("the working spinner is Claude Code's six stars, one frame about every 110 ms", () => {
-  assert.deepEqual(STAR, ["·", "✢", "✳", "✶", "✻", "✽"]);
+test("the working spinner is Claude Code's stars without its tiny dot, one frame about every 110 ms", () => {
+  assert.deepEqual(STAR, ["✢", "✳", "✶", "✻", "✽"]);
   assert.equal(STAR_MS, 110);
 });
 
@@ -74,6 +75,62 @@ test("the marker sits at each tab's middle, 46 px apart, with the pinned divider
   assert.deepEqual(markerTops([{ pinned: true }, { pinned: true }, { pinned: false }, { pinned: false }]), [13, 59, 114, 160]);
   assert.deepEqual(markerTops([{ pinned: true }, { pinned: true }]), [13, 59], "all pinned: no divider");
   assert.deepEqual(markerTops([{ pinned: false }, { pinned: true }]), [13, 59], "a divider only after the last pin");
+});
+
+test("lifted tabs are drawn on top in their places, and the pins' divider follows the pins left below", () => {
+  const items = [
+    { root: "p1", pinned: true },
+    { root: "p2", pinned: true },
+    { root: "a", pinned: false },
+    { root: "b", pinned: false },
+  ];
+  assert.deepEqual(tabPlaces(items), { tops: [0, 46, 101, 147], line: 92 });
+  assert.deepEqual(
+    tabPlaces(
+      items,
+      new Map([
+        ["p2", 0],
+        ["b", 1],
+      ]),
+    ),
+    { tops: [92, 0, 147, 46], line: 138 },
+    "p2, b, p1, the divider, a",
+  );
+  assert.deepEqual(
+    tabPlaces(
+      items,
+      new Map([
+        ["b", 0],
+        ["p2", 1],
+        ["p1", 2],
+      ]),
+    ).tops,
+    [92, 46, 138, 0],
+    "b leads p2: a place wins over the user's own order",
+  );
+  assert.equal(
+    tabPlaces(
+      items,
+      new Map([
+        ["p1", 0],
+        ["p2", 1],
+      ]),
+    ).line,
+    null,
+    "no pin left below: no divider",
+  );
+  assert.equal(
+    tabPlaces(
+      items,
+      new Map([
+        ["a", 0],
+        ["b", 0],
+      ]),
+    ).line,
+    null,
+    "only pins left below: no divider",
+  );
+  assert.deepEqual(markerTops(items, new Map([["b", 0]])), [59, 105, 160, 13], "the marker goes with its tab");
 });
 
 test("a row first seen enters: drawn at its start, then at rest, then forgotten", () => {

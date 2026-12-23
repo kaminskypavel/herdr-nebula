@@ -53,7 +53,7 @@ import { step, findNode, FOLDED, TERMINAL, BOARD } from "./lib/focus.js";
 import { STORE, projectList, reposWith, rootsKey, listCheckouts, jumpTarget } from "./lib/repos.js";
 import { pickerHeight, summarize, currentOpen, closedNeeding } from "./lib/open.js";
 import { buildBoard } from "./lib/viewmodel.js";
-import { railTabs, tabHint, pillText, passFocusOn, moveTab, dropSlot } from "./lib/rail.js";
+import { railTabs, tabHint, pillText, passFocusOn, moveTab, dropSlot, liftBusy } from "./lib/rail.js";
 import { landing, rootOf } from "./lib/tabs.js";
 import { focusCommand } from "./lib/preview.js";
 import { iconFor } from "./lib/icons.js";
@@ -77,7 +77,7 @@ import {
   PICK,
 } from "./lib/shared.js";
 import { waitingRows, AWAY_MS, clearKey } from "./lib/waiting.js";
-import { projectAlerts, trackArrivals, awayItems } from "./lib/alerts.js";
+import { projectAlerts, trackArrivals, trackFinishes, withSeenFinish, busySince, awayItems } from "./lib/alerts.js";
 import { sessionOf, TRANSCRIPT, WORKS_IN, lastReply, replyLine } from "./lib/reply.js";
 import { misfiled } from "./lib/move.js";
 import { SESSION, ASLEEP, MOVE } from "./lib/labels.js";
@@ -95,7 +95,7 @@ import {
   notifiedLock,
 } from "./lib/notify.js";
 import { fs, setTextScale } from "./lib/scale.js";
-import { setReduceMotion, animate, markerTops, hopping, FADE, SPRING, HOP_PX, STAR, STAR_MS } from "./lib/motion.js";
+import { setReduceMotion, animate, tabPlaces, markerTops, hopping, FADE, SPRING, HOP_PX, STAR, STAR_MS } from "./lib/motion.js";
 import { jumpSize } from "./lib/jump.js";
 import { CHECK_EVERY_MS, updateState, updateNotice, updatedNotice, shouldNotify, reportIn, releasedSince, releaseTag } from "./lib/update.js";
 import { HELP_SIZE } from "./lib/hints.js";
@@ -108,6 +108,8 @@ const PIN_ICON = "mods/nebula/icons/pin.svg";
 const CHECK_ICON = "mods/nebula/icons/check.svg"; // a fresh finish, on the icon's corner
 const LOGO = "mods/nebula/icons/nebula-logo.png"; // assets/logo.svg, rendered at 256px
 const ICON = 32; // a project icon's size inside its 42px button
+
+const STILL_MS = 1500; // after the pointer last moved over the bar, how long no icon slides (one would leave the click)
 
 const boardShown = () => findNode(layout(), "board")?.hidden !== true;
 const store = () => shared(STORE) ?? {};
@@ -143,6 +145,9 @@ export class Rail {
   init(cx) {
     this.drag = null; // a press on a project tab: { root, index, y, moved } (drag to reorder)
     this.dropAt = null; // the slot a moved drag would land in
+    this.lifted = new Map(); // the projects drawn on top because they are busy, by place (lib/rail.js liftBusy)
+    this.finishes = null; // when an agent last finished in each project (lib/alerts.js trackFinishes)
+    this.movedAt = 0; // when the pointer last moved over the bar
     this.checkouts = {};
     this.rootsKey = "";
     this.state = boardShown() ? TERMINAL : FOLDED;
@@ -162,7 +167,7 @@ export class Rail {
     this.herdrFront = true; // whether a Herdr window (this or another) is the front app, polled while this one is not
     this.frontAt = 0; // when that was last asked
     this.tabs = this.tabsNow();
-    this.tabsKey = JSON.stringify([this.tabs, shared(ICONS), this.reduceMotion(), this.hopsNow()]);
+    this.tabsKey = JSON.stringify([this.tabs, [...this.lifted], shared(ICONS), this.reduceMotion(), this.hopsNow()]);
     cx.spawn(async (cx) => {
       for (;;) {
         const c = String(await nextCommand()).replace(/^nebula\./, "");
@@ -382,7 +387,7 @@ export class Rail {
       term = f?.terminal ?? f?.agent ?? null,
       root = term ? rootOf(this.model, term) : null;
     if (root) this.lastIn[root] = term;
-    const tabsKey = JSON.stringify([this.tabs, shared(ICONS), this.reduceMotion(), this.hopsNow()]);
+    const tabsKey = JSON.stringify([this.tabs, [...this.lifted], shared(ICONS), this.reduceMotion(), this.hopsNow()]);
     if (tabsKey !== this.tabsKey) {
       this.tabsKey = tabsKey;
       cx.notify();
@@ -403,11 +408,17 @@ export class Rail {
     // The project in front never rings (you are looking at it), and visiting a project clears its check.
     const shown = shared(REPO);
     if (shown && shown !== ALL) this.seenProject[shown] = now;
-    const summary = summarize(model).map((p) => ({
-      ...p,
-      ...projectAlerts(rowsOf.get(p.root) ?? [], cleared, now, p.root === shown ? now : (this.seenProject[p.root] ?? 0)),
-      working: (rowsOf.get(p.root) ?? []).filter((r) => r.status === "working" && !r.archived).length,
-    }));
+    // With busy projects on top a finish you have seen keeps a dim check, so its icon neither drops at once nor sits
+    // up there unexplained.
+    const busyFirst = mergeSettings(shared(SETTINGS)).busyFirst;
+    this.finishes = trackFinishes(this.finishes, model.repos, now);
+    const summary = summarize(model).map((p) => {
+      const rows = rowsOf.get(p.root) ?? [],
+        working = rows.filter((r) => r.status === "working" && !r.archived).length,
+        alerts = projectAlerts(rows, cleared, now, p.root === shown ? now : (this.seenProject[p.root] ?? 0));
+      const at = this.finishes.at[p.root];
+      return { ...p, ...(busyFirst ? withSeenFinish(alerts, working, at, now) : alerts), working, since: busySince(rows, at) };
+    });
     // The Dock badge: how many agents need you across every project (the red pills' sum). macOS only.
     const needs = summary.reduce((n, p) => n + p.needs, 0),
       badge = needs ? String(needs) : null;
@@ -415,7 +426,9 @@ export class Rail {
       this.badge = badge;
       setBadge(badge);
     }
-    return { ...railTabs({ summary, open, selected: shared(REPO), pinned }), open, plus: closedNeeding(model, open, shared(CLEARED) ?? {}) };
+    const tabs = railTabs({ summary, open, selected: shared(REPO), pinned });
+    this.lifted = busyFirst ? liftBusy(tabs.items, this.lifted, now - this.movedAt < STILL_MS) : new Map();
+    return { ...tabs, open, plus: closedNeeding(model, open, shared(CLEARED) ?? {}) };
   }
 
   // The projects whose icon is mid-hop now, so the tabs key changes when a hop starts and when it ends.
@@ -983,13 +996,32 @@ export class Rail {
     });
   }
 
+  // The roots drawn on top now: none while a tab is dragged, so it is dropped into the user's own order.
+  up() {
+    return this.drag?.moved ? new Map() : this.lifted;
+  }
+
   // The project tabs: pinned ones first, each with a pin on its corner, and a short line under them
-  // when unpinned ones follow.
+  // when unpinned ones follow. They stay in that order here; the busy ones (up) are drawn that far from their own place,
+  // and with the busySlide setting a spring slides them there and back.
   pinTray(t, tabs, selected) {
+    const own = tabPlaces(tabs.items),
+      now = tabPlaces(tabs.items, this.up());
+    const slides = mergeSettings(shared(SETTINGS)).busySlide,
+      slide = (el, by) => (slides ? animate(el.relative().top(by), (e) => e.spring("top", SPRING)) : el.relative().top(by));
     return tabs.items.flatMap((p, i) => {
-      const tab = this.projectTab(t, p, { open: tabs.open, selected, n: i + 1 });
+      const tab = slide(this.projectTab(t, p, { open: tabs.open, selected, n: i + 1 }), now.tops[i] - own.tops[i]);
       const last = p.pinned && tabs.items[i + 1] && !tabs.items[i + 1].pinned;
-      return last ? [tab, div().flex_none().w(24).h(1).my(2).bg(t.border)] : [tab];
+      const line = () =>
+        div()
+          .id("rail-pins-line")
+          .flex_none()
+          .w(24)
+          .h(1)
+          .my(2)
+          .bg(t.border)
+          .opacity(now.line === null ? 0 : 1); // every pin, or every other project, is on top: nothing to part
+      return last ? [tab, slide(line(), (now.line ?? own.line) - own.line)] : [tab];
     });
   }
 
@@ -1067,6 +1099,7 @@ export class Rail {
     // A fresh finish: a cyan check on the icon's corner (a ring read as "selected"), fading over its last minute;
     // the red needs-you pill wins the corner.
     const hop = hopping(this.hops[p.root], Date.now());
+    const corner = p.on ? -3 : -6; // the star's and the check's place: inside the selected tile's border, not over it
     const lifted = animate(
       div()
         .id(`hop-${p.root}`)
@@ -1075,14 +1108,14 @@ export class Rail {
         .flex_none()
         .top(hop ? -HOP_PX : 0)
         .child(shown)
-        // An agent at work: the working star on the free bottom-left corner (still with Reduce motion). Not on the
-        // selected project: its rows already show who works, and a star spinning there only distracts.
-        .when(p.working > 0 && !p.on, (el) =>
+        // An agent at work: the working star on the free bottom-left corner (still with Reduce motion), on the selected
+        // project too: without it nothing said why its icon had gone to the top (the user, 2026-12-23).
+        .when(p.working > 0, (el) =>
           el.child(
             div()
               .absolute()
-              .left(-6)
-              .bottom(-6)
+              .left(corner)
+              .bottom(corner)
               .size(16)
               .rounded_full()
               .bg(ring)
@@ -1100,8 +1133,8 @@ export class Rail {
           el.child(
             div()
               .absolute()
-              .right(-6)
-              .bottom(-6)
+              .right(corner)
+              .bottom(corner)
               .size(17)
               .rounded_full()
               .bg(t.ansi6)
@@ -1187,7 +1220,7 @@ export class Rail {
   // that springs to the selected tab and fades out when no project is selected (All has its own static bar).
   marker(t, tabs) {
     const at = tabs.items.findIndex((p) => p.on),
-      tops = markerTops(tabs.items);
+      tops = markerTops(tabs.items, this.up());
     if (at >= 0) this.markTop = tops[at];
     return animate(
       div()
@@ -1219,6 +1252,9 @@ export class Rail {
         .bg(t.chrome)
         .items_center()
         .on_mouse_up("left", (_e, cx) => this.dropTab(cx))
+        .on_mouse_move(() => {
+          this.movedAt = Date.now();
+        })
         .on_size_change((size) => {
           this.size = size; // where the popup goes (popup())
         })

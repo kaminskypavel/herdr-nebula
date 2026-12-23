@@ -28,6 +28,9 @@
 //   sound           the notification sound: herdr (Herdr's bundled ones), chirp, ping, drop (mods/nebula/sounds)
 //                   or off; lib/sounds.js writes it into Herdr's settings.json when it changes
 //   upNext          the Up next stack on top of the board (its x turns this off; only false hides it)
+//   busyFirst       the icon bar draws the projects with agents at work on top, then those that need you, then the
+//                   finished (newest first in each), then the rest (lib/rail.js liftBusy); off, no icon moves by itself
+//   busySlide       those icons slide to their place; off (the default) they are simply there
 import { HARNESSES } from "./harness.js";
 import { SLEEP_CHOICES, SLEEP_DEFAULT } from "./sleep.js";
 import { TEXT_SIZES } from "./scale.js";
@@ -62,6 +65,8 @@ export const DEFAULTS = {
   away: "macos",
   sound: "herdr",
   upNext: true,
+  busyFirst: true,
+  busySlide: false,
   general: false,
   generalDir: null,
 };
@@ -99,6 +104,8 @@ export function mergeSettings(stored) {
     away: AWAY_CHOICES.includes(s.away) ? s.away : DEFAULTS.away,
     sound: SOUND_CHOICES.includes(s.sound) ? s.sound : DEFAULTS.sound,
     upNext: typeof s.upNext === "boolean" ? s.upNext : DEFAULTS.upNext,
+    busyFirst: typeof s.busyFirst === "boolean" ? s.busyFirst : DEFAULTS.busyFirst,
+    busySlide: typeof s.busySlide === "boolean" ? s.busySlide : DEFAULTS.busySlide,
     general: typeof s.general === "boolean" ? s.general : DEFAULTS.general,
     generalDir: text(s.generalDir) ?? DEFAULTS.generalDir,
   };

@@ -16,8 +16,9 @@ export const reduced = () => off;
 /** Applies `fn` (a chain of .loop, .transition, .spring, .frames) to `el` unless motion is off. */
 export const animate = (el, fn) => (off ? el : fn(el));
 
-// Claude Code's own star spinner, shown in place of a working row's dot.
-export const STAR = ["·", "✢", "✳", "✶", "✻", "✽"];
+// Claude Code's own star spinner, shown in place of a working row's dot, without its first frame, a "·" so small that
+// the star seemed gone each time it came round.
+export const STAR = ["✢", "✳", "✶", "✻", "✽"];
 export const STAR_MS = 110;
 
 // The agent icon's bob while its row works.
@@ -40,19 +41,30 @@ const TAB = 42,
   MARK_H = 16;
 
 /**
- * The marker's `top` for each tab of the scrolling project list, measured from the list's own top (so it
- * scrolls with the tabs). `items` are the tabs in order, each with `pinned`.
+ * Where the scrolling project list draws its tabs, from the list's own top. `items` are the tabs in the user's order
+ * (pins first), each with `root` and `pinned`; `lifted` is a Map of the roots drawn on top of the rest to their place there,
+ * from 0 (lib/rail.js liftBusy). -> { tops (one per item, in the items' order), line (the pins' divider, null for none) }.
  */
-export function markerTops(items) {
+export function tabPlaces(items, lifted = new Map()) {
+  const REST = lifted.size; // below them all, in that same order
+  const drawn = items.map((p, i) => ({ i, place: lifted.get(p.root) ?? REST, pinned: p.pinned })).sort((a, b) => a.place - b.place);
+  const pin = (d) => d?.place === REST && d.pinned;
   const tops = [];
-  let y = 0;
-  items.forEach((p, i) => {
-    if (i > 0 && items[i - 1].pinned && !p.pinned) y += DIVIDER + TAB_GAP;
-    tops.push(y + (TAB - MARK_H) / 2);
+  let y = 0,
+    line = null;
+  drawn.forEach((d, k) => {
+    if (!d.pinned && pin(drawn[k - 1])) {
+      line = y;
+      y += DIVIDER + TAB_GAP;
+    }
+    tops[d.i] = y;
     y += TAB + TAB_GAP;
   });
-  return tops;
+  return { tops, line };
 }
+
+/** The marker's `top` for each tab, so it scrolls and slides with them. */
+export const markerTops = (items, lifted) => tabPlaces(items, lifted).tops.map((y) => y + (TAB - MARK_H) / 2);
 
 export const FADE = { duration: 180, easing: "ease-out" };
 

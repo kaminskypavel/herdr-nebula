@@ -172,6 +172,14 @@ test("the away setting is macos, herdr or off; anything else is macos", () => {
   for (const v of ["on", true, null, 3]) assert.equal(mergeSettings({ away: v }).away, "macos");
 });
 
+test("busy projects on top is on and its slide off, until they are changed", () => {
+  const { busyFirst, busySlide } = mergeSettings({});
+  assert.deepEqual([busyFirst, busySlide], [true, false]);
+  assert.equal(mergeSettings({ busyFirst: false }).busyFirst, false);
+  assert.equal(mergeSettings({ busySlide: true }).busySlide, true);
+  assert.equal(mergeSettings({ busySlide: "yes" }).busySlide, false);
+});
+
 test("sound and upNext: defaults, validation, a stored false kept", () => {
   const d = mergeSettings({});
   assert.equal(d.sound, "herdr");
