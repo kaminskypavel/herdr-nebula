@@ -8,8 +8,24 @@
 // without one, the second line holds the session's last prompt.
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, theme, terminals, exec, shared, setShared, window, home, appHome, readTextFile, writeTextFile } from "herdr";
-import { agentLines, clickOf, terminalOf, sessionOf, TRANSCRIPT, lastReply, replyLine, eventOf, iconOf, DOT_OF } from "./lib.js";
+import {
+  props,
+  closeOverlay,
+  run,
+  notify,
+  focused,
+  theme,
+  terminals,
+  exec,
+  shared,
+  setShared,
+  window,
+  home,
+  appHome,
+  readTextFile,
+  writeTextFile,
+} from "herdr";
+import { agentLines, clickOf, longerStay, lookingAt, terminalOf, sessionOf, TRANSCRIPT, lastReply, replyLine, eventOf, iconOf, DOT_OF } from "./lib.js";
 
 // Reduce motion (Settings in nebula): the toast then simply appears.
 const stillOn = () => shared("nebula.settings")?.reduceMotion === true;
@@ -47,6 +63,15 @@ export default class Toast extends View {
   init(_props, cx) {
     this.reply = null;
     this.relaying = false;
+    // An agent's alert stays longer: only notify() sets how long, so it is posted again with that and this one closes.
+    const { overlay, ...alert } = props() ?? {},
+      stay = longerStay(alert);
+    if (stay) {
+      this.relaying = true; // draws nothing
+      notify({ ...alert, timeout: stay });
+      closeOverlay(overlay);
+      return;
+    }
     // The same alert twice in this window (Herdr posts it here, and another window relays its copy): the second one
     // within 15 s closes at once. shared "nebula.recentToasts" (lib/shared.js RECENT_TOASTS) is per window.
     const p1 = props() ?? {},
@@ -99,6 +124,11 @@ export default class Toast extends View {
     const p = props() ?? {},
       term = terminalOf(p, terminals()),
       s = sessionOf(term?.labels?.["nebula.session"]);
+    // It goes once you open its session another way.
+    if (eventOf(p.title) && term)
+      cx.timer.every(500, () => {
+        if (lookingAt(term, focused(), window()?.active === true)) closeOverlay(p.overlay);
+      });
     if (!s) return;
     cx.spawn(async (cx) => {
       const r = await exec("/bin/sh", ["-c", TRANSCRIPT[s.app], "sh", s.id], { timeout: 5000 }).catch(() => null);

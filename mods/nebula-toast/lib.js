@@ -17,6 +17,14 @@ export function terminalOf(p, terminals) {
   return (id && list.find((t) => t.address === id)) || (p?.body && list.find((t) => t.labels?.where === p.body)) || null;
 }
 
+// How long an agent's alert stays (ms). Herdr closes a toast without a timeout of its own after 5 s: too soon to read it
+// and click. -> the timeout to post it again with, or null for one that stays as it is (any other toast, or the new copy).
+const ALERT_STAY = 20000;
+export const longerStay = (p) => (eventOf(p?.title) && (p.timeout ?? 0) < ALERT_STAY ? ALERT_STAY : null);
+
+// You are looking at the toast's agent (focused() and window() from Herdr): the alert has nothing left to say.
+export const lookingAt = (term, focused, active) => Boolean(term && active && (focused?.terminal ?? focused?.agent) === term.address);
+
 // The command a click runs. One that shows an agent (Herdr's alerts) goes through the icon bar (nebula/rail.js goTo), so
 // the board's project and cursor go to that session too; anything else is the toast's own action. `term` is terminalOf's.
 export function clickOf(p, term) {

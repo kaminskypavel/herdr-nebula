@@ -1,6 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eventOf, clickOf, terminalOf, sessionName, projectOf, sessionOf, lastReply, gist, agentLines } from "../mods/nebula-toast/lib.js";
+import {
+  eventOf,
+  clickOf,
+  longerStay,
+  lookingAt,
+  terminalOf,
+  sessionName,
+  projectOf,
+  sessionOf,
+  lastReply,
+  gist,
+  agentLines,
+} from "../mods/nebula-toast/lib.js";
 
 const term = {
   address: "t20",
@@ -114,4 +126,23 @@ test("a click on an agent's alert goes through the icon bar, so the board's curs
   const gone = { title: "Claude Code finished", action: { name: "agent.focus", args: { terminal: "t99" } } };
   assert.deepEqual(clickOf(gone, null), gone.action, "a terminal that is gone: the action as Herdr sent it");
   assert.equal(clickOf({ title: "Claude Code finished" }, term), null);
+});
+
+test("an agent's alert is posted again to stay longer, once; other toasts keep their own time", () => {
+  const p = { title: "Claude Code finished", body: "api / fix" };
+  const ms = longerStay(p);
+  assert.ok(ms > 5000, "longer than Herdr's own 5 s");
+  assert.equal(longerStay({ ...p, timeout: 5000 }), ms);
+  assert.equal(longerStay({ ...p, timeout: ms }), null, "the copy is not posted again");
+  assert.equal(longerStay({ title: "Update ready" }), null);
+  assert.equal(longerStay({}), null);
+});
+
+test("an alert is done once you look at its agent, in the window in front", () => {
+  assert.equal(lookingAt(term, { terminal: "t20" }, true), true);
+  assert.equal(lookingAt(term, { terminal: null, agent: "t20" }, true), true, "the board has the keys, the main area shows it");
+  assert.equal(lookingAt(term, { terminal: "t20" }, false), false, "you are in another app");
+  assert.equal(lookingAt(term, { terminal: "t7", agent: "t20" }, true), false);
+  assert.equal(lookingAt(null, { terminal: null }, true), false);
+  assert.equal(lookingAt(term, null, true), false);
 });
