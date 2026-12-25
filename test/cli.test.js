@@ -32,7 +32,7 @@ function world({ labels = {}, tabs = [{ id: "tb1", name: "1" }], settings, term 
   const stateFile = path.join(dir, "state.json");
   const state = { labels: { "herdr.tab": "tb1", "herdr.space": "sp1", ...labels }, tabs, calls: [], lsNull };
   fs.writeFileSync(stateFile, JSON.stringify(state));
-  const env = { PATH: `${bin}:${process.env.PATH}`, HOME: home, FAKE_STATE: stateFile, HERDR_NEBULA_BUDGET_MS: "10000" };
+  const env = { PATH: `${bin}:${process.env.PATH}`, HOME: home, TMPDIR: dir, FAKE_STATE: stateFile, HERDR_NEBULA_BUDGET_MS: "10000" };
   if (term) env.HC_TERMINAL_ID = term;
   return {
     dir,
@@ -371,6 +371,19 @@ test("a subagent that stopped before its meta file was read gets no label back",
   const file = path.join(w.dir, "proj", "sess", "subagents", "agent-a1.meta.json");
   assert.equal(w.run(["hook", "subagent", "claude", "describe", subKey, file]).status, 0);
   assert.equal(subKey in w.state().labels, false);
+});
+
+test("a subagent that stops while its label is being completed does not get it back", () => {
+  const w = world();
+  subMeta(w, { agentType: "Explore", description: "Research Nordic countries", model: "sonnet" });
+  const file = path.join(w.dir, "proj", "sess", "subagents", "agent-a1.meta.json");
+  w.run(["hook", "subagent", "claude", "stop"], subEvent({ hook_event_name: "SubagentStop" }));
+  const before = w.state(); // the label as `describe` read it before the stop
+  writeJson(path.join(w.dir, "state.json"), { ...before, labels: { ...before.labels, [subKey]: "{}" } });
+  assert.equal(w.run(["hook", "subagent", "claude", "describe", subKey, file]).status, 0);
+  assert.equal(subKey in w.state().labels, false);
+  w.run(["hook", "subagent", "claude", "start"], subEvent());
+  assert.equal(fs.existsSync(path.join(w.dir, "herdr-nebula-stopped", subKey)), false, "started again, its label can be completed");
 });
 
 test("subagent stop removes the label and leaves the others", () => {

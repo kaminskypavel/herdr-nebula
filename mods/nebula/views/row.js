@@ -88,16 +88,18 @@ export function rowDot(row, t, size = 8) {
 // The color of a row's age: red for needs you, cyan for an unseen finish, else `plain` (what the view uses).
 export const ageColor = (look, t, plain) => (look.ageTone === "needs" ? t.ansi1 : look.ageTone === "unseen" ? t.ansi6 : plain);
 
-// The right-hand words of a row; `bold` for needs you.
+// The right-hand words of a row; `bold` for needs you. An archived row's are its worktree, which can be long.
+const AGE_MAX = 170;
 const age = (text, color, bold = false) =>
   h_flex()
     .flex_none()
+    .max_w(AGE_MAX)
     .items_center()
     .gap(4)
     .text_size(fs(12))
     .text_color(color)
     .when(bold, (el) => el.font_semibold())
-    .child(text);
+    .child(div().min_w(0).truncate().child(text));
 
 // The agent's icon; while the row works it bobs 2px up and down, on a wrapper so the line does not move.
 const agentGlyph = (row, icon, t) => {

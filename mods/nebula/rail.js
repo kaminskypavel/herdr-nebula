@@ -147,6 +147,7 @@ export class Rail {
     this.dropAt = null; // the slot a moved drag would land in
     this.lifted = new Map(); // the projects drawn on top because they are busy, by place (lib/rail.js liftBusy)
     this.finishes = null; // when an agent last finished in each project (lib/alerts.js trackFinishes)
+    this.over = false; // the pointer is on the bar
     this.movedAt = 0; // when the pointer last moved over the bar
     this.checkouts = {};
     this.rootsKey = "";
@@ -429,8 +430,14 @@ export class Rail {
       setBadge(badge);
     }
     const tabs = railTabs({ summary, open, selected: shared(REPO), pinned });
-    this.lifted = busyFirst ? liftBusy(tabs.items, this.lifted, now - this.movedAt < STILL_MS) : new Map();
+    this.lifted = busyFirst ? liftBusy(tabs.items, this.lifted, this.pointerOn(now)) : new Map();
     return { ...tabs, open, plus: closedNeeding(model, open, shared(CLEARED) ?? {}) };
+  }
+
+  // The pointer is on the bar, resting or not, or just was: no icon moves, or a click would open the project that slid
+  // under it. In a window you are not using it holds nothing up.
+  pointerOn(now) {
+    return now - this.movedAt < STILL_MS || (this.over && window()?.active !== false);
   }
 
   // The projects whose icon is mid-hop now, so the tabs key changes when a hop starts and when it ends.
@@ -1275,6 +1282,7 @@ export class Rail {
           this.size = size; // where the popup goes (popup())
         })
         .on_hover((over, cx) => {
+          this.over = over;
           if (over || !this.drag) return; // the pointer left the bar mid-drag: drop nothing
           this.drag = null;
           this.dropAt = null;

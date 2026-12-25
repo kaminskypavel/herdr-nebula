@@ -270,12 +270,25 @@ function described(meta) {
   };
 }
 
+// A sub-agent that stops while `describe` is between reading its label and writing it back would get the label again,
+// for good: the stop hook leaves this mark before it clears the label, and `describe` looks for it after its write.
+const stoppedMark = (key) => path.join(os.tmpdir(), "herdr-nebula-stopped", key);
+function markStopped(key) {
+  try {
+    fs.mkdirSync(path.dirname(stoppedMark(key)), { recursive: true });
+    fs.writeFileSync(stoppedMark(key), "");
+  } catch {}
+}
+
 // Adds `more` to a running sub-agent's label. A label already gone (the sub-agent stopped) stays gone: false.
 function addToLabel(term, key, more) {
   deadline = Date.now() + BUDGET_MS;
   const label = hcLabels(term)[key];
-  if (label) setLabel(term, key, JSON.stringify({ ...JSON.parse(label), ...more }));
-  return Boolean(label);
+  if (!label) return false;
+  setLabel(term, key, JSON.stringify({ ...JSON.parse(label), ...more }));
+  if (!fs.existsSync(stoppedMark(key))) return true;
+  setLabel(term, key, "");
+  return false;
 }
 
 // Completes a running sub-agent's label: its description and model once the meta file is there, then its effort and
@@ -303,11 +316,13 @@ function hookSubagent(phase) {
   if (!id) return;
   const key = SUB_PREFIX + id;
   if (phase === "stop") {
+    markStopped(key);
     setLabel(term, key, "");
     return;
   }
   const file = metaFile(input, id),
     meta = readMeta(file);
+  fs.rmSync(stoppedMark(key), { force: true }); // a sub-agent can be started again
   setLabel(term, key, JSON.stringify({ type: clean(input.agent_type ?? meta.agentType ?? "").slice(0, 60), ...described(meta), at: Date.now() }));
   if (file)
     spawn(process.execPath, [fileURLToPath(import.meta.url), "hook", "subagent", "claude", "describe", key, file], { detached: true, stdio: "ignore" }).unref();

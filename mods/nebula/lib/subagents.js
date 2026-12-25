@@ -83,7 +83,7 @@ export const subRow = (h) => ({ text: h.desc || h.type || "sub-agent", badge: [h
 // end ("opus" beside "opus 5.6 · xhigh"): then only the part all of them have.
 function sharedBadge(badges) {
   const [least] = [...badges].sort((a, b) => a.length - b.length);
-  return badges.every((b) => b.startsWith(least)) ? least : "";
+  return badges.every((b) => b === least || b.startsWith(`${least} `)) ? least : ""; // whole words: "opus 5" is not "opus 5.6"
 }
 
 // The lines under a session's row for its sub-agents. One: its row alone. More: a header with what they share (how
@@ -113,7 +113,7 @@ export function subLines(subs, view = "") {
   const more = rows.length - shown.length;
   const out = [
     head,
-    ...shown.map((r) => ({ ...r, sub: { ...r.sub, badge: model ? "" : r.sub.badge, age: r.sub.age === age ? "" : r.sub.age } })),
+    ...shown.map((r) => ({ ...r, sub: { ...r.sub, badge: r.sub.badge === model ? "" : r.sub.badge, age: r.sub.age === age ? "" : r.sub.age } })),
     ...(more ? [{ part: "more", text: `+${more} more` }] : []),
   ];
   return out.map((l, i) => (i === out.length - 1 ? { ...l, last: true } : l));

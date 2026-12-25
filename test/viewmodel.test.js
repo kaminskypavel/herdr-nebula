@@ -805,6 +805,14 @@ test("archived sessions sit in one section at the project's end, each naming its
   assert.ok(before.length && before.every((i) => !i.row.archived));
   const home = m.repos[0].bands.find((b) => b.rows.some((r) => r.id === after[0].row.id));
   assert.equal(after[0].row.age, home.label);
+  home.label = "feat/a-long-name";
+  assert.equal(
+    listItems(m)
+      .slice(at + 1)
+      .find((i) => i.type === "session").row.age,
+    "a-long-name",
+    "its short name, as in the header",
+  );
   assert.ok(!stopsOf(items).includes(items[at].key));
   assert.ok(!listItems(alphaOnly(buildBoard(fleet()))).some((i) => i.type === "shelf"));
 });

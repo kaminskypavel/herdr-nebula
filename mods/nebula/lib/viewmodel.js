@@ -284,7 +284,7 @@ function bandItems(repo, folded) {
 // when the board shows them (a click on it, or A) their rows, each naming its worktree where the age would say
 // "archived". Hidden ones are not in the model: the board sets repo.archivedHidden, their count.
 function archivedItems(repo) {
-  const rows = repo.bands.flatMap((b) => b.rows.filter((r) => r.archived).map((r) => ({ ...r, age: b.label || r.age }))),
+  const rows = repo.bands.flatMap((b) => b.rows.filter((r) => r.archived).map((r) => ({ ...r, age: b.label ? bandName(repo.bands, b.label) : r.age }))),
     n = rows.length || repo.archivedHidden || 0;
   return n ? [{ key: `archived:${repo.root}`, type: "shelf", text: `Archived \u00b7 ${n}`, open: rows.length > 0 }, ...rows.flatMap(rowItems)] : [];
 }

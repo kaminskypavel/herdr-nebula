@@ -128,7 +128,8 @@ test("the header says the model and effort all of them share; one still to reply
   };
   const x = "opus 5.6 \u00b7 xhigh";
   assert.deepEqual(badges(x, x), [`2 agents \u00b7 ${x}`, "", ""]);
-  assert.deepEqual(badges(x, "opus"), ["2 agents \u00b7 opus", "", ""]);
+  assert.deepEqual(badges(x, "opus"), ["2 agents \u00b7 opus", x, ""]);
   assert.deepEqual(badges(x, "opus 5.6 \u00b7 high"), ["2 agents", x, "opus 5.6 \u00b7 high"]);
+  assert.deepEqual(badges("opus 5", "opus 5.6"), ["2 agents", "opus 5", "opus 5.6"]);
   assert.deepEqual(badges(x, ""), ["2 agents", x, ""]); // a terminal's own sub-agent has none
 });

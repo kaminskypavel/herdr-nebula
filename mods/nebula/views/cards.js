@@ -90,6 +90,8 @@ function card(row, t, selected, click, menu, pinned, openPort, enter, width, dra
         .child(
           div()
             .flex_none()
+            .max_w(80) // an archived card's worktree can be long
+            .truncate()
             .text_size(fs(11))
             .text_color(ageColor(look, t, t.muted))
             .when(look.ageTone === "needs", (el) => el.font_semibold())
