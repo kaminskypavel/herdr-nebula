@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.3.0 (2026-12-25)
+
+Agents move into their own worktrees, idle ones sleep and wake where they left off, and the busiest projects rise to the top.
+
+![The board: worktrees, what each agent did, and Up next](https://raw.githubusercontent.com/kaminskypavel/herdr-nebula/v0.3.0/assets/releases/v0.3.0/board.png)
+
+### New since the release candidate
+- Icon bar: projects with an agent at work sit on top, then those that need you, then the ones that just finished, newest first. The ⌘ numbers stay. Settings › Look turns it off, or makes the icons slide.
+- Icon bar: a thick line under the pinned projects.
+- Worktrees: headers are thin strips with small git numbers. Star the ones you are on (click, or `*`) and they stay on top. ← and → fold and open them.
+- Sub-agents fold under one header, each named by its task, with its exact model and effort.
+- Archived sessions sit in one greyed section at a project's end.
+- A coffee cup beside a project, or a folded worktree, that has a session kept awake.
+- Alerts: an agent's alert stays 20 seconds, or until you open its session. A click on one, macOS's too, also moves the board's highlight there.
+- ⌘W and a tab's × ask before closing any tab.
+- The board's highlight follows the session shown after a project pick, a launch or a reload.
+
+### Everything else since v0.2.0
+- Antigravity (`agy`) as an agent, beside Claude Code and Codex.
+- `herdr-nebula worktree <branch>`: an agent that wants its own checkout carries on inside it, in that worktree's Herdr space.
+- A sleeping agent's pane keeps its last exchange; Enter wakes it. Keep awake stops an important one from sleeping.
+- Plain terminals on the board, and Open terminal (⌃T, ⌘⇧T) in any project or worktree.
+- Right-click an agent's pane to copy a link's path or address.
+- Every delete asks first, and switching projects leaves the old session's pane.
+
+The release candidate's full list is below.
+
 ## v0.3.0-rc.1 (2026-12-17)
 
 Release candidate. Agents move into their own worktrees, sleep shows where they left off, Antigravity joins Claude Code and Codex, and plain terminals live on the board.
