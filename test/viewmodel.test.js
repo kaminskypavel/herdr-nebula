@@ -20,6 +20,7 @@ import {
   parseWt,
   objectsOnly,
   bandSummary,
+  keepsAwake,
   bandPaths,
   foldBands,
   vacantHint,
@@ -189,6 +190,25 @@ test("a row kept awake (Herdr's pin) says so, for its coffee cup; an unpinned on
   assert.equal(exitedRow({ "herdr.pinned": "1" }).awake, true);
   assert.equal(exitedRow({ "herdr.pinned": "" }).awake, false);
   assert.equal(exitedRow({}).awake, false);
+});
+
+test("a project and a worktree show the cup when a session there is kept awake, not for an archived one", () => {
+  const board = (labels) => {
+    const f = fleet();
+    f.terminals.push({
+      address: "t99",
+      cwd: "/r/alpha",
+      state: "live",
+      program: { key: "shell", name: "zsh", shell: true },
+      labels: { "nebula.board": "1", ...labels },
+    });
+    return buildBoard(f).repos;
+  };
+  const on = board({ "herdr.pinned": "1" });
+  assert.deepEqual(on.map(keepsAwake), [true, ...on.slice(1).map(() => false)], "only its own project");
+  assert.equal(on[0].bands.filter(keepsAwake).length, 1, "only its own worktree");
+  assert.equal(board({}).some(keepsAwake), false);
+  assert.equal(keepsAwake({ rows: [{ awake: true, archived: true }] }), false, "its row is in Archived, out of sight");
 });
 
 test("an unreadable session label is no session; an asleep mark without a conversation resumes nothing", () => {

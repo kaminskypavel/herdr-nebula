@@ -5,7 +5,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { COLOR } from "../lib/status.js";
-import { bandStats, bandSummary, summaryParts, vacantHint, BAND_COLOR } from "../lib/viewmodel.js";
+import { bandStats, bandSummary, keepsAwake, summaryParts, vacantHint, BAND_COLOR } from "../lib/viewmodel.js";
 import { rowMeta } from "../lib/rowmeta.js";
 import { rowText } from "../lib/prompt.js";
 import { pulseOf, nudging, popping } from "../lib/attention.js";
@@ -219,7 +219,8 @@ export function entering(el, phase, id) {
     .transition("opacity", ENTER);
 }
 
-// The coffee cup beside the title of an agent kept awake (Herdr's pin): the sleep timer leaves it alone.
+// The coffee cup beside the title of an agent kept awake (Herdr's pin): the sleep timer leaves it alone. Also beside the
+// name of its project, and of its worktree when folded (keepsAwake).
 export const awakeIcon = (t) => svg("mods/nebula/icons/coffee.svg").size(11).flex_none().text_color(t.accent);
 // The star of a worktree the user marked: filled in the accent, like the cup (yellow is the working star's); an outline when not.
 export const starIcon = (on, t) =>
@@ -460,7 +461,15 @@ export function bandLine(item, t, { indent = 10, selected = false, click = null,
           .hover((s) => s.text_color(t.foreground))
           .child(folded ? "\u25b8" : "\u25be"),
       )
-      .child(div().flex_1().min_w(0).truncate().font_medium().child(item.name))
+      .child(
+        h_flex()
+          .flex_1()
+          .min_w(0)
+          .gap(6)
+          .items_center()
+          .child(div().min_w(0).truncate().font_medium().child(item.name))
+          .when(folded && keepsAwake(band), (el) => el.child(awakeIcon(t))),
+      )
       .when(counts.length > 0, (el) =>
         el.child(
           h_flex()
@@ -546,6 +555,7 @@ export function repoLine(repo, t, { folded, selected, click = null }) {
         .child(folded ? "▸" : "▾"),
     )
     .child(div().min_w(0).truncate().font_semibold().text_color(t.foreground).child(repo.name))
+    .when(keepsAwake(repo), (el) => el.child(awakeIcon(t)))
     .child(div().flex_1())
     .child(chips(repo, t));
 }

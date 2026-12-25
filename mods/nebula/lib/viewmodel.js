@@ -231,6 +231,8 @@ const repoKey = (repo) => `repo:${repo.root}`;
 // and cannot fold.
 const liveRows = (b) => b.rows.filter((r) => !r.archived);
 export const bandSummary = (b) => summaryParts({ counts: tally(liveRows(b).map((r) => r.status)) });
+/** Whether a project or a worktree has a session kept awake (Herdr's pin): its header shows the coffee cup of the rows it hides. */
+export const keepsAwake = (group) => liveRows(group).some((r) => r.awake);
 export const bandPaths = (repo) => (repo?.bands ?? []).filter((b) => b.label).map((b) => b.path);
 
 // Folds (true) or unfolds (false) every band of `repos` in a copy of the folded set.
