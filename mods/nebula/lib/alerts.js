@@ -38,16 +38,11 @@ export function trackArrivals(prev, rows, cleared) {
   return { state, arrived };
 }
 
-/** The check's opacity on a project whose finish you have seen: still there for RING_MS, but quiet. */
-export const SEEN_RING = 0.4;
-
 /**
- * A project's alerts with that dim check added, for one drawn on top (the busyFirst setting) because an agent there
- * finished at `finishedAt`: it says why the icon is up there. Not while an agent there works: its star says it already,
- * and a check beside it read as "all done". An unseen finish keeps its own bright check either way.
+ * Whether a project's last finish (`finishedAt`) is under RING_MS old, seen or not: its icon keeps its place on top
+ * (the busyFirst setting) instead of dropping the moment you look. It adds no mark: a check always means unread.
  */
-export const withSeenFinish = (alerts, working, finishedAt, now) =>
-  !working && !alerts.ring && finishedAt && now - finishedAt < RING_MS ? { ...alerts, ring: SEEN_RING } : alerts;
+export const freshFinish = (finishedAt, now) => Boolean(finishedAt) && now - finishedAt < RING_MS;
 
 /**
  * When each project last had an agent finish, whether you have seen it or not: a row at work at the last call that is

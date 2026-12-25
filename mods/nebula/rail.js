@@ -77,7 +77,7 @@ import {
   PICK,
 } from "./lib/shared.js";
 import { waitingRows, AWAY_MS, clearKey } from "./lib/waiting.js";
-import { projectAlerts, trackArrivals, trackFinishes, withSeenFinish, busySince, awayItems } from "./lib/alerts.js";
+import { projectAlerts, trackArrivals, trackFinishes, freshFinish, busySince, awayItems } from "./lib/alerts.js";
 import { sessionOf, TRANSCRIPT, WORKS_IN, lastReply, replyLine } from "./lib/reply.js";
 import { misfiled } from "./lib/move.js";
 import { SESSION, ASLEEP, MOVE } from "./lib/labels.js";
@@ -411,8 +411,6 @@ export class Rail {
     // The project in front never rings (you are looking at it), and visiting a project clears its check.
     const shown = shared(REPO);
     if (shown && shown !== ALL) this.seenProject[shown] = now;
-    // With busy projects on top a finish you have seen keeps a dim check, so its icon neither drops at once nor sits
-    // up there unexplained.
     const busyFirst = mergeSettings(shared(SETTINGS)).busyFirst;
     this.finishes = trackFinishes(this.finishes, model.repos, now);
     const summary = summarize(model).map((p) => {
@@ -420,7 +418,7 @@ export class Rail {
         working = rows.filter((r) => r.status === "working" && !r.archived).length,
         alerts = projectAlerts(rows, cleared, now, p.root === shown ? now : (this.seenProject[p.root] ?? 0));
       const at = this.finishes.at[p.root];
-      return { ...p, ...(busyFirst ? withSeenFinish(alerts, working, at, now) : alerts), working, since: busySince(rows, at) };
+      return { ...p, ...alerts, working, finished: freshFinish(at, now), since: busySince(rows, at) };
     });
     // The Dock badge: how many agents need you across every project (the red pills' sum). macOS only.
     const needs = summary.reduce((n, p) => n + p.needs, 0),

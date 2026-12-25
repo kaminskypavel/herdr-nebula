@@ -24,8 +24,8 @@ test("the rail follows the open list's order, not the store's, and never moves t
 test("each item carries its name and status; only the selected one is on", () => {
   const r = railTabs({ summary, open: ["/r/a", "/r/b"], selected: "/r/b" });
   assert.deepEqual(r.items, [
-    { root: "/r/a", name: "a", status: "done", needs: 0, ring: 0, working: 0, since: 0, on: false, pinned: false },
-    { root: "/r/b", name: "b", status: "needs", needs: 2, ring: 0.5, working: 0, since: 0, on: true, pinned: false },
+    { root: "/r/a", name: "a", status: "done", needs: 0, ring: 0, working: 0, finished: false, since: 0, on: false, pinned: false },
+    { root: "/r/b", name: "b", status: "needs", needs: 2, ring: 0.5, working: 0, finished: false, since: 0, on: true, pinned: false },
   ]);
   assert.equal(r.all, false);
 });
@@ -137,7 +137,7 @@ test("a tab carries how many of its agents are working, for the working star on 
 });
 
 test("busy projects are lifted: at work, needing you, finished, the newest first in each; the selected one too", () => {
-  const p = (root, extra = {}) => ({ root, needs: 0, ring: 0, working: 0, since: 0, on: false, ...extra });
+  const p = (root, extra = {}) => ({ root, needs: 0, ring: 0, working: 0, finished: false, since: 0, on: false, ...extra });
   const items = [
     p("quiet", { on: true, since: 99 }),
     p("done", { ring: 0.4, since: 90 }),
@@ -149,6 +149,7 @@ test("busy projects are lifted: at work, needing you, finished, the newest first
   assert.deepEqual([...liftBusy(items).keys()], ["both", "works", "asks", "later", "done"], "work wins over a finish; being selected does nothing");
   assert.deepEqual([...liftBusy(items).values()], [0, 1, 2, 3, 4]);
   assert.deepEqual([...liftBusy([p("a", { working: 1 }), p("b", { working: 1 })]).keys()], ["a", "b"], "no times known: the user's own order");
+  assert.deepEqual([...liftBusy([p("idle"), p("read", { finished: true })]).keys()], ["read"], "a finish you have read keeps its place, without a check");
   const was = new Map([["done", 0]]);
   assert.equal(liftBusy(items, was, true), was, "nothing moves while the pointer is on the bar");
 });

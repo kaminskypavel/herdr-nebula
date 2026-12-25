@@ -1,17 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  projectAlerts,
-  ringOpacity,
-  trackArrivals,
-  trackFinishes,
-  withSeenFinish,
-  busySince,
-  SEEN_RING,
-  awayItems,
-  awayText,
-  AWAY_MAX,
-} from "../mods/nebula/lib/alerts.js";
+import { projectAlerts, ringOpacity, trackArrivals, trackFinishes, freshFinish, busySince, awayItems, awayText, AWAY_MAX } from "../mods/nebula/lib/alerts.js";
 import { clearKey, RING_MS, waitingRows } from "../mods/nebula/lib/waiting.js";
 import { hopping, HOP_MS } from "../mods/nebula/lib/motion.js";
 
@@ -124,14 +113,11 @@ test("a project's finish is noted when an agent stops working, seen or not, and 
   assert.deepEqual(st.at, { "/a": 200, "/b": 200 }, "looking at it later does not make it a new finish");
 });
 
-test("a finish you have seen shows a dim check for ten minutes, but not beside a working agent's star", () => {
-  const none = { needs: 0, ring: 0 },
-    at = 1000;
-  assert.equal(withSeenFinish(none, 0, at, at + 1).ring, SEEN_RING);
-  assert.equal(withSeenFinish(none, 1, at, at + 1).ring, 0, "one finished, another works: the star alone");
-  assert.equal(withSeenFinish({ needs: 0, ring: 1 }, 1, at, at + 1).ring, 1, "a finish not seen yet keeps its bright check");
-  assert.equal(withSeenFinish(none, 0, at, at + RING_MS).ring, 0);
-  assert.equal(withSeenFinish(none, 0, undefined, 5).ring, 0, "no finish noted");
+test("a finish is fresh for ten minutes, seen or not", () => {
+  const at = 1000;
+  assert.equal(freshFinish(at, at + 1), true);
+  assert.equal(freshFinish(at, at + RING_MS), false);
+  assert.equal(freshFinish(undefined, 5), false, "no finish noted");
 });
 
 test("a busy project counts from its latest start, else its latest question, else its latest finish", () => {
